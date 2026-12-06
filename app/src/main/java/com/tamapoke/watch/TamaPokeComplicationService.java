@@ -30,12 +30,14 @@ public class TamaPokeComplicationService extends ComplicationDataSourceService {
 
     public static void requestUpdate(Context context) {
         if (context == null) return;
+        Context app = context.getApplicationContext();
         try {
-            ComplicationDataSourceUpdateRequester requester = ComplicationDataSourceUpdateRequester.create(
-                    context.getApplicationContext(),
-                    new ComponentName(context.getApplicationContext(), TamaPokeComplicationService.class)
-            );
-            requester.requestUpdateAll();
+            ComplicationDataSourceUpdateRequester.create(
+                    app, new ComponentName(app, TamaPokeComplicationService.class)
+            ).requestUpdateAll();
+            ComplicationDataSourceUpdateRequester.create(
+                    app, new ComponentName(app, TamaPokeSpriteComplicationService.class)
+            ).requestUpdateAll();
         } catch (RuntimeException ignored) {
         }
     }
@@ -81,7 +83,6 @@ public class TamaPokeComplicationService extends ComplicationDataSourceService {
             @Nullable PendingIntent tapAction
     ) {
         String shortText = formatShortText(state);
-        String shortTitle = formatShortTitle(state);
         String longText = formatLongText(state);
         String longTitle = formatLongTitle(state);
         ComplicationText contentDesc = plain(longText);
@@ -98,7 +99,6 @@ public class TamaPokeComplicationService extends ComplicationDataSourceService {
         if (type == ComplicationType.RANGED_VALUE) {
             return new RangedValueComplicationData.Builder((float) state.gaugePercent(), 0f, 100f, contentDesc)
                     .setText(plain(shortText))
-                    .setTitle(plain(shortTitle))
                     .setSmallImage(smallImg)
                     .setMonochromaticImage(mono)
                     .setTapAction(tapAction)
@@ -106,7 +106,6 @@ public class TamaPokeComplicationService extends ComplicationDataSourceService {
         }
         if (type == ComplicationType.SHORT_TEXT) {
             return new ShortTextComplicationData.Builder(plain(shortText), contentDesc)
-                    .setTitle(plain(shortTitle))
                     .setSmallImage(smallImg)
                     .setMonochromaticImage(mono)
                     .setTapAction(tapAction)
@@ -136,14 +135,6 @@ public class TamaPokeComplicationService extends ComplicationDataSourceService {
         if (s.sleeping) return "ZZZ";
         if (s.lowestStat() <= 30) return "!" + s.lowestStat() + "%";
         return "Lv." + s.level;
-    }
-
-    private static String formatShortTitle(ComplicationStateStore.State s) {
-        if (!s.valid || s.awaitingStarter) return "TamaPoke";
-        if (s.isEgg) return s.eggCracks + "/3";
-        String nm = s.petName;
-        if (nm.length() > 7) nm = nm.substring(0, 7);
-        return s.shiny ? "*" + nm : nm;
     }
 
     private static String formatLongText(ComplicationStateStore.State s) {

@@ -299,6 +299,7 @@ bool wearCoreRenderPetIcon(uint32_t *argbOut, int size) {
   std::memset(argbOut, 0, static_cast<size_t>(size) * size * sizeof(uint32_t));
   if (pet.awaitingStarter()) return false;
   if (pet.isEgg()) { renderEggIcon(argbOut, size); return true; }
+  ensureMon();
   if (!pmd.loaded || !pmd.has(PMD_IDLE)) return false;
 
   const PmdAct &a = pmd.acts[PMD_IDLE];

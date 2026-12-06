@@ -78,14 +78,12 @@ Both features are **off by default** and can be toggled independently in **Setti
   - **Egg ready to hatch:** When an unhatched egg reaches 3 minutes.
 - **Note:** Because alerts use battery-friendly Doze-safe alarms, delivery may shift by a few minutes when the watch is idle. Offline care rules remain forgiving (stats floor at 15 while closed so your Pokémon will not run away).
 
-### Watch Face Complication
-- **How to add it:** Long-press your regular watch face → **Customize** → tap any complication slot → choose **TamaPoke Partner**. Tapping the complication opens TamaPoke directly.
-- **Supported slot types:**
-  - **Ranged / Gauge (`RANGED_VALUE`):** Shows your Pokémon's pixel-art sprite, name, level/status (`Lv.12`, `ZZZ`, `EVO!`, `EGG`, or `!20%` when hungry), and a live progress ring for lowest stat (or Energy while sleeping).
-  - **Short Text (`SHORT_TEXT`):** Compact sprite icon, pet name, and level/status.
-  - **Long Text (`LONG_TEXT`):** Wide status line (e.g., `CHARMANDER Lv.12 • 82%` or `Ready to evolve!`) with daily step count when Steps is enabled, plus your Pokémon's sprite.
-  - **Small Image (`SMALL_IMAGE`):** Displays your active Pokémon's full-color pixel-art sprite (or egg) right on your watch face, switching to a monochrome Pokéball in Always-On Display (Ambient) mode.
-- **How it stays updated:** Saves a lightweight snapshot and sprite icon whenever you leave TamaPoke (and triggers an immediate refresh), then projects offline stat changes every 15 minutes without waking the game engine or draining battery.
+### Watch Face Complications
+- **How to add them:** Long-press your regular watch face → **Customize** → tap any complication slot → choose under **TamaPoke**:
+  - **TamaPoke Sprite (`SMALL_IMAGE`):** Displays your active Pokémon's full-color pixel-art sprite (or egg) front and center inside any circle or icon slot, switching to a monochrome Pokéball in Always-On Display (Ambient) mode.
+  - **TamaPoke Partner (`RANGED_VALUE`, `SHORT_TEXT`, `LONG_TEXT`, `SMALL_IMAGE`):** Shows your Pokémon's icon + level/status (`Lv.12`, `ZZZ`, `EVO!`, `EGG`, or `!20%` when hungry) with a stat/energy gauge on ranged slots, or a full status line with daily steps on wide `LONG_TEXT` slots.
+- **Tap action:** Tapping either complication opens TamaPoke directly.
+- **How they stay updated:** Saves a lightweight snapshot and 64×64 sprite icon whenever you leave TamaPoke (and triggers an immediate refresh), then projects offline stat changes every 15 minutes without waking the game engine or draining battery.
 
 ---
 
