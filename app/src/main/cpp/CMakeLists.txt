@@ -19,6 +19,7 @@ add_library(tamapoke_wear SHARED
     wear_shim/wear_bridge.cpp
     wear_shim/jni_bridge.cpp
     tamapoke/pet.cpp
+    tamapoke/battle.cpp
     tamapoke/i18n.cpp
 )
 

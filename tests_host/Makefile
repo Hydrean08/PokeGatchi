@@ -18,6 +18,7 @@ SRCS := test_wear_shim.cpp \
         $(SHIM)/audio_wear.cpp \
         $(SHIM)/wear_bridge.cpp \
         $(CORE)/pet.cpp \
+        $(CORE)/battle.cpp \
         $(CORE)/i18n.cpp
 
 all: run

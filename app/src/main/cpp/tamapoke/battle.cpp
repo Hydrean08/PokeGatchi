@@ -1,0 +1,229 @@
+#include "battle.h"
+
+#include "audio.h"
+#include "dex.h"
+#include "pet.h"
+#include "types_gen1.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+
+namespace {
+constexpr uint32_t TURN_ANIM_MS = 700U;
+constexpr uint8_t MAX_CHARGES = 3;
+constexpr uint8_t BOSS_INTERVAL = 5;
+
+constexpr int16_t BOSS_POOL[] = {
+    3, 6, 9, 59, 65, 68, 94, 130, 131, 135, 143, 144, 145, 146, 149, 150
+};
+
+uint16_t calcMaxHp(int16_t speciesId, uint16_t level) {
+  const DexEntry &d = DEX_TBL[speciesId];
+  return static_cast<uint16_t>(28U + (d.bHp * 3U) / 4U + level * 2U);
+}
+
+int16_t pickFoeSpecies(uint16_t playerLevel, bool isBoss, int16_t avoidDex) {
+  if (isBoss) {
+    constexpr int count = static_cast<int>(sizeof(BOSS_POOL) / sizeof(BOSS_POOL[0]));
+    return BOSS_POOL[random(count)];
+  }
+  for (int tries = 0; tries < 24; tries++) {
+    int16_t dex = static_cast<int16_t>(1 + random(DEX_COUNT));
+    if (dex == avoidDex) continue;
+    const DexEntry &d = DEX_TBL[dex];
+    if (d.rarity == R_LEGENDARIO && playerLevel < 25) continue;
+    if (playerLevel < 14 && d.evolvesTo == 0 && d.bAtk + d.bDef + d.bHp > 210) continue;
+    return dex;
+  }
+  return (avoidDex == 25) ? 133 : 25;
+}
+
+uint16_t calcDamage(const BattleFighter &atkF, const BattleFighter &defF,
+                    uint8_t moveType, uint8_t power, uint8_t *effOut, bool *critOut) {
+  uint8_t effX4 = typeEffectivenessX4(moveType, defF.type1, defF.type2);
+  *effOut = effX4;
+  *critOut = false;
+  if (effX4 == 0) return 0;
+
+  float atkRatio = static_cast<float>(atkF.atk) / static_cast<float>(std::max<uint16_t>(20, defF.def));
+  float dmg = (static_cast<float>(power) * 0.24f) * atkRatio + 4.0f;
+
+  // Same-Type Attack Bonus (STAB)
+  if (moveType == atkF.type1 || (atkF.type2 < T_COUNT && moveType == atkF.type2)) {
+    dmg *= 1.5f;
+  }
+  dmg *= static_cast<float>(effX4) / 4.0f;
+
+  if (defF.guarding) dmg *= 0.5f;
+
+  int critChance = 12 - static_cast<int>(std::min<uint16_t>(4, atkF.spe / 45));
+  if (random(critChance) == 0) {
+    dmg *= 1.5f;
+    *critOut = true;
+  }
+
+  dmg *= (90.0f + static_cast<float>(random(21))) / 100.0f;
+  int finalDmg = static_cast<int>(dmg + 0.5f);
+  return static_cast<uint16_t>(finalDmg < 1 ? 1 : finalDmg);
+}
+}  // namespace
+
+void BattleState::start(const Pet &pet, uint32_t nowMs) {
+  *this = BattleState{};
+  if (pet.isEgg() || pet.speciesId < 1 || pet.speciesId > DEX_COUNT) return;
+
+  isBoss = ((pet.battleStreak + 1U) % BOSS_INTERVAL) == 0;
+  player.speciesId = pet.speciesId;
+  player.level = pet.level();
+  player.maxHp = calcMaxHp(player.speciesId, player.level);
+  player.hp = player.maxHp;
+  player.atk = std::max<uint16_t>(25, pet.atkStat());
+  player.def = std::max<uint16_t>(25, pet.defStat());
+  player.spe = std::max<uint16_t>(25, pet.speStat());
+  TypePair pt = dexTypes(player.speciesId);
+  player.type1 = pt.t1;
+  player.type2 = pt.t2;
+  player.charges = 2;
+  player.shiny = pet.shiny;
+
+  foe.speciesId = pickFoeSpecies(player.level, isBoss, player.speciesId);
+  int lvlOffset = isBoss ? 2 : static_cast<int>(random(4)) - 2;
+  int fLvl = static_cast<int>(player.level) + lvlOffset;
+  foe.level = static_cast<uint16_t>(fLvl < 1 ? 1 : fLvl);
+  const DexEntry &fd = DEX_TBL[foe.speciesId];
+  uint16_t scalePct = isBoss ? 105 : 95;
+  foe.maxHp = static_cast<uint16_t>(calcMaxHp(foe.speciesId, foe.level) * scalePct / 100U);
+  foe.hp = foe.maxHp;
+  foe.atk = static_cast<uint16_t>((fd.bAtk + foe.level) * scalePct / 100U);
+  foe.def = static_cast<uint16_t>((fd.bDef + foe.level) * scalePct / 100U);
+  foe.spe = static_cast<uint16_t>((fd.bSpe + foe.level) * scalePct / 100U);
+  TypePair ft = dexTypes(foe.speciesId);
+  foe.type1 = ft.t1;
+  foe.type2 = ft.t2;
+  foe.charges = 2;
+  foe.shiny = isBoss ? (random(10) == 0) : (random(64) == 0);
+
+  phase = B_INPUT;
+  phaseUntil = nowMs;
+  std::snprintf(logLine, sizeof(logLine), isBoss ? "BOSS %s appeared!" : "Wild %s appeared!",
+                dexName(foe.speciesId));
+}
+
+uint8_t BattleState::pickFoeAction() const {
+  if (foe.hp * 4 < foe.maxHp && random(100) < 30) return BACT_GUARD;
+  if (foe.charges > 0) {
+    uint8_t eff = typeEffectivenessX4(foe.type1, player.type1, player.type2);
+    int chance = (eff >= 8) ? 75 : (eff <= 2) ? 20 : 50;
+    if (random(100) < chance) return BACT_SPECIAL;
+  }
+  return BACT_TACKLE;
+}
+
+void BattleState::chooseAction(BattleAction act, Pet &pet, uint32_t nowMs) {
+  if (phase != B_INPUT) return;
+  if (act == BACT_SPECIAL && player.charges == 0) {
+    sfxPlay(SFX_DENY);
+    std::snprintf(logLine, sizeof(logLine), "Need charge! Use TACKLE/GUARD");
+    return;
+  }
+  playerAct = act;
+  foeAct = pickFoeAction();
+  player.guarding = (playerAct == BACT_GUARD);
+  foe.guarding = (foeAct == BACT_GUARD);
+
+  if (playerAct == BACT_GUARD && foeAct != BACT_GUARD) playerFirst = true;
+  else if (foeAct == BACT_GUARD && playerAct != BACT_GUARD) playerFirst = false;
+  else if (player.spe != foe.spe) playerFirst = (player.spe > foe.spe);
+  else playerFirst = (random(2) == 0);
+
+  phase = B_FIRST_ACT;
+  executeTurnStep(playerFirst, playerFirst ? playerAct : foeAct, nowMs);
+  if (player.hp == 0) finishBattle(false, pet);
+  else if (foe.hp == 0) finishBattle(true, pet);
+}
+
+void BattleState::executeTurnStep(bool actorIsPlayer, uint8_t act, uint32_t nowMs) {
+  BattleFighter &atkF = actorIsPlayer ? player : foe;
+  BattleFighter &defF = actorIsPlayer ? foe : player;
+  playerAnimAtk = playerAnimHurt = foeAnimAtk = foeAnimHurt = false;
+  phaseUntil = nowMs + TURN_ANIM_MS;
+
+  if (act == BACT_GUARD) {
+    uint16_t heal = std::max<uint16_t>(5, atkF.maxHp / 10);
+    atkF.hp = std::min<uint16_t>(atkF.maxHp, atkF.hp + heal);
+    if (atkF.charges < MAX_CHARGES) atkF.charges++;
+    sfxPlay(SFX_TAP);
+    std::snprintf(logLine, sizeof(logLine), "%s guarded! +%uHP",
+                  actorIsPlayer ? "You" : dexName(foe.speciesId), heal);
+    return;
+  }
+
+  uint8_t moveType = (act == BACT_SPECIAL) ? atkF.type1 : static_cast<uint8_t>(T_NORMAL);
+  uint8_t power = (act == BACT_SPECIAL) ? 65 : 42;
+  const char *moveName = (act == BACT_SPECIAL) ? TYPE_MOVES[moveType] : "TACKLE";
+  if (act == BACT_SPECIAL) {
+    if (atkF.charges > 0) atkF.charges--;
+  } else if (atkF.charges < MAX_CHARGES) {
+    atkF.charges++;
+  }
+
+  uint8_t effX4 = 4;
+  bool crit = false;
+  uint16_t dmg = calcDamage(atkF, defF, moveType, power, &effX4, &crit);
+  defF.hp = (dmg >= defF.hp) ? 0 : static_cast<uint16_t>(defF.hp - dmg);
+
+  if (actorIsPlayer) { playerAnimAtk = true; foeAnimHurt = (dmg > 0); }
+  else { foeAnimAtk = true; playerAnimHurt = (dmg > 0); }
+
+  if (effX4 == 0) {
+    sfxPlay(SFX_DENY);
+    std::snprintf(logLine, sizeof(logLine), "%s: NO EFFECT!", moveName);
+  } else if (effX4 >= 8) {
+    sfxPlay(SFX_MEDAL);
+    std::snprintf(logLine, sizeof(logLine), "%s SUPER! -%u%s", moveName, dmg, crit ? " CRIT" : "");
+  } else if (effX4 <= 2) {
+    sfxPlay(SFX_PLAY);
+    std::snprintf(logLine, sizeof(logLine), "%s weak... -%u", moveName, dmg);
+  } else {
+    sfxPlay(SFX_PLAY);
+    std::snprintf(logLine, sizeof(logLine), "%s hits! -%u%s", moveName, dmg, crit ? " CRIT" : "");
+  }
+}
+
+void BattleState::update(Pet &pet, uint32_t nowMs) {
+  if (phase != B_FIRST_ACT && phase != B_SECOND_ACT) return;
+  if (static_cast<int32_t>(phaseUntil - nowMs) > 0) return;
+
+  if (phase == B_FIRST_ACT) {
+    phase = B_SECOND_ACT;
+    executeTurnStep(!playerFirst, playerFirst ? foeAct : playerAct, nowMs);
+    if (player.hp == 0) finishBattle(false, pet);
+    else if (foe.hp == 0) finishBattle(true, pet);
+  } else {
+    playerAnimAtk = playerAnimHurt = foeAnimAtk = foeAnimHurt = false;
+    player.guarding = foe.guarding = false;
+    phase = B_INPUT;
+  }
+}
+
+void BattleState::finishBattle(bool won, Pet &pet) {
+  playerAnimAtk = playerAnimHurt = foeAnimAtk = foeAnimHurt = false;
+  phase = won ? B_VICTORY : B_DEFEAT;
+  if (!rewardApplied) {
+    rewardApplied = true;
+    pet.battleResult(won, isBoss);
+  }
+  if (won) {
+    sfxPlay(SFX_MEDAL);
+    std::snprintf(logLine, sizeof(logLine), isBoss ? "BOSS WIN! +25XP +3ATK" : "WIN! +10XP +2ATK");
+  } else {
+    sfxPlay(SFX_DENY);
+    std::snprintf(logLine, sizeof(logLine), "Fainted! +4XP +1DEF");
+  }
+}
+
+void BattleState::close() {
+  phase = B_INACTIVE;
+  playerAnimAtk = playerAnimHurt = foeAnimAtk = foeAnimHurt = false;
+}

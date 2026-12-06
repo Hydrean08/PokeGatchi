@@ -40,6 +40,7 @@
 #include "species.h"
 #include "dex.h"
 #include "pet.h"
+#include "battle.h"
 #include "sdmon.h"
 #include "rtcbat.h"
 #include "i18n.h"
@@ -213,6 +214,8 @@ uint16_t sackHits = 0;
 float sackShake = 0;
 uint8_t sackGain = 0;
 bool sackNewHi = false;
+BattleState battle;
+PmdMon battleFoePmd;
 
 // las 9 especies con sprite propio en flash (respaldo sin SD): dex -> indice
 int flashIdxForDex(int16_t dex) {
@@ -717,7 +720,7 @@ PowerCtx powerCtx(uint32_t now) {
   c.screenOff = c.screenOff || screenLock.blank(now);
 #endif
   c.sleeping = pet.sleeping;
-  c.gameOpen = gameOpen || sackOpen;
+  c.gameOpen = gameOpen || sackOpen || battle.isOpen();
   c.usb = usbPresent();
   c.charging = batCharging();
   c.batPct = batPercent();
@@ -1106,7 +1109,7 @@ void handleTouch() {
     tXl = x;
     tYl = y;
     // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
-    if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && millis() - tStart > 3000 &&
+    if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && !battle.isOpen() && millis() - tStart > 3000 &&
         abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) &&
         !pet.isEgg() && !confirmUntil && !pet.ceremony) {
       confirmUntil = millis() + 10000;
@@ -1130,7 +1133,7 @@ void openClock();  // prototipo
 
 void onSwipeV(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || galleryOpen || kbOpen || sackOpen || pet.ceremony) return;
+  if (gameOpen || galleryOpen || kbOpen || sackOpen || battle.isOpen() || pet.ceremony) return;
   if (clockOpen) { clockOpen = false; return; }
   if (cardOpen) {
     if (dir < 0) cardOpen = false;  // arriba cierra la ficha
@@ -1147,7 +1150,7 @@ void onSwipeV(int dir) {
 // deslizar: dir +1 = hacia la derecha
 void onSwipe(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || kbOpen || clockOpen) return;
+  if (gameOpen || kbOpen || clockOpen || battle.isOpen()) return;
   if (cardOpen) {  // dentro de la ficha: cambiar entre las 4 paginas
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
     cardPage = p < 0 ? 0 : (p > 3 ? 3 : p);
@@ -1209,12 +1212,19 @@ void onTap(int16_t x, int16_t y) {
   if (pet.ceremony) return;  // durante la despedida no hay botones
   if (cardOpen) {
     if (cardPage == 0 && y < 84) openKeyboard();  // tocar el nombre = renombrar
-    else if (cardPage == 1 && y >= 300 && y <= 340 && x >= 96 + UI_DX && x <= 370 + UI_DX) {
-      cardOpen = false;            // boton ENTRENAR FUERZA
+    else if (cardPage == 1 && y >= 296 && y <= 344 && x >= 58 + UI_DX && x <= 226 + UI_DX) {
+      cardOpen = false;
       startSack();
+    } else if (cardPage == 1 && y >= 296 && y <= 344 && x >= 240 + UI_DX && x <= 408 + UI_DX) {
+      cardOpen = false;
+      startBattle();
     } else {
       cardOpen = false;
     }
+    return;
+  }
+  if (battle.isOpen()) {
+    battleTap(x, y);
     return;
   }
   if (gameOpen) {
@@ -1569,7 +1579,7 @@ void printT(const char *s) {
 // mientras su "clave" no cambie no se repintan ni se vuelcan por QSPI.
 static bool staticScreen() {
   if (pet.awaitingStarter()) return true;
-  if (galleryOpen || gameOpen || sackOpen) return false;  // la galeria gestiona su propio repintado
+  if (galleryOpen || gameOpen || sackOpen || battle.isOpen()) return false;  // la galeria gestiona su propio repintado
   if (kbOpen || clockOpen) return true;
   return cardOpen && cardPage != 0;  // la pagina 0 tiene el retrato animado
 }
@@ -1597,7 +1607,8 @@ static uint32_t screenKey() {
                         (uint32_t)pet.trAtk, (uint32_t)pet.trDef, (uint32_t)pet.trSpe, (uint32_t)pet.geneAtk,
                         (uint32_t)pet.geneDef, (uint32_t)pet.geneSpe, (uint32_t)pet.careMistakes,
                         (uint32_t)pet.fullness, (uint32_t)pet.joy, (uint32_t)pet.energy, (uint32_t)pet.hygiene,
-                        (uint32_t)pet.berryKnown, (uint32_t)pet.strHi, (uint32_t)pet.stepsToday, (uint32_t)gLang })
+                        (uint32_t)pet.berryKnown, (uint32_t)pet.strHi, (uint32_t)pet.stepsToday,
+                        (uint32_t)pet.battleWins, (uint32_t)pet.battleStreak, (uint32_t)gLang })
       h = mixKey(h, v);
 #if BOARD_WEAR_OS
     h = mixKey(h, wearStepsEnabled());
@@ -1608,6 +1619,8 @@ static uint32_t screenKey() {
 }
 bool screenKeyValid = false;  // (el renderer del host lo invalida entre escenas)
 uint32_t lastScreenKey = 0;
+
+#include "battle_ui.h"
 
 // Dibuja un frame y devuelve true si lo ha volcado al panel.
 bool render() {
@@ -1641,6 +1654,10 @@ bool render() {
   }
   if (sackOpen) {
     renderSack();
+    return true;
+  }
+  if (battle.isOpen()) {
+    renderBattle();
     return true;
   }
   if (kbOpen) {
@@ -2513,24 +2530,38 @@ void renderCardProfile() {
   printT(T(S_RENAME_HINT));
 }
 
-// pagina 1: combate (4 barras + boton de entrenar)
+// pagina 1: combate (4 barras + botones entrenar/batalla)
 void renderCardStats() {
   gfx->setTextColor(UI_INK);
   setSize(3);
-  setCur(centerX(T(S_BATTLE), 3), 48);
+  setCur(centerX(T(S_BATTLE), 3), 42);
   printT(T(S_BATTLE));
+
+  char rec[32];
+  snprintf(rec, sizeof(rec), "Wins:%u  Best:%u", pet.battleWins, pet.battleBestStreak);
+  gfx->setTextColor(UI_TRACK);
+  setSize(2);
+  setCur(centerX(rec, 2), 80);
+  printT(rec);
 
   drawCardStat(118, T(S_STAT_ATK), pet.atkStat(), 260, UI_BAR_BAD);
   drawCardStat(160, T(S_STAT_DEF), pet.defStat(), 260, 0x4C98);
   drawCardStat(202, T(S_STAT_SPE), pet.speStat(), 260, UI_BAR_WARN);
   drawCardStat(244, T(S_STAT_WGT), pet.weight, 100, 0xB3C8);
 
-  // boton: saco de entrenamiento de fuerza
-  gfx->fillRoundRect(96 + UI_DX, 300, 274, 40, 12, UI_BAR_BAD);
+  // botones: entrenar fuerza (izq) y batalla (der)
+  gfx->fillRoundRect(58 + UI_DX, 298, 168, 44, 12, UI_BAR_BAD);
   gfx->setTextColor(UI_BG_DAY);
   setSize(2);
-  setCur(centerX(T(S_TRAIN_STR), 2), 311);
-  printT(T(S_TRAIN_STR));
+  setCur(58 + UI_DX + (168 - textW("TRAIN STR", 2)) / 2, 313);
+  printT("TRAIN STR");
+
+  bool canFight = !pet.sleeping && pet.energy >= 10;
+  gfx->fillRoundRect(240 + UI_DX, 298, 168, 44, 12, canFight ? 0x4C98 : UI_TRACK);
+  gfx->setTextColor(UI_BG_DAY);
+  setSize(2);
+  setCur(240 + UI_DX + (168 - textW("BATTLE!", 2)) / 2, 313);
+  printT("BATTLE!");
 }
 
 // pagina 2: medallas con etiqueta descriptiva

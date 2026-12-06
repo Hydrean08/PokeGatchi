@@ -81,6 +81,9 @@ public:
   uint16_t lastMilestone = 0;  // hito de racha ya celebrado
   uint16_t gameHi = 0;     // record del minijuego (del jugador)
   uint16_t strHi = 0;      // record de golpes al saco
+  uint16_t battleWins = 0;
+  uint16_t battleStreak = 0;
+  uint16_t battleBestStreak = 0;
   uint32_t stepsToday = 0;
   uint32_t totalSteps = 0;
   uint32_t lastStepDay = 0;
@@ -97,6 +100,7 @@ public:
   }
   void playResult(uint16_t fullScore);  // recompensa del minijuego (entrena VEL)
   uint8_t trainStrength(uint16_t hits);  // saco de entrenamiento (entrena FUE)
+  void battleResult(bool won, bool isBoss);
   void addSteps(uint32_t delta);         // Wear OS hardware pedometer progress
 
   // stats de combate: base real de gen 1 x genes + nivel + entrenamiento

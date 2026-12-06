@@ -85,6 +85,15 @@ Both features are **off by default** and can be toggled independently in **Setti
 - **Tap action:** Tapping either complication opens TamaPoke directly.
 - **How they stay updated:** Saves a lightweight snapshot and 64×64 sprite icon whenever you leave TamaPoke (and triggers an immediate refresh), then projects offline stat changes every 15 minutes without waking the game engine or draining battery.
 
+### Solo Battles (Gen-1 Type Matchups)
+- **How to battle:** Swipe up to open the **Stat Card** → swipe to **Page 2 (Battle)** → tap **BATTLE!** (requires your Pokémon to be awake with at least 10 Energy).
+- **Moves & Strategy:** Uses your Pokémon's real trained `ATK`, `DEF`, `SPD`, and authentic **Gen-1 dual types** for all 151 species (15 types, `0×` / `0.5×` / `1×` / `2×` / `4×` effectiveness + `1.5×` STAB + Speed-based turn order & crits):
+  - **TACKLE:** Reliable Normal attack that builds **+1 Charge** (up to 3).
+  - **Type Move** (e.g., `FLAME`, `WAVE`, `SPARK`, `VINE`): Powerful primary-type signature attack with STAB and full type matchups (costs 1 Charge; you start with 2).
+  - **GUARD:** Halves incoming damage for the turn, restores **+10% HP**, and builds **+1 Charge**.
+  - **RUN:** Exit battle cleanly anytime (Watch Back button also exits).
+- **Boss Challengers & Rewards:** Every **5th win in a streak** spawns a tougher **BOSS** challenger (with boosted shiny odds). Winning grants **+10 XP** (`+25 XP` Boss), **+2 ATK** (`+3 ATK` Boss), **+1 DEF**, **+15 Joy**, **+2 Bond** (`+4` Boss), burns Weight, and tracks your total wins and best win streak. Losing resets your streak but still awards consolation `+4 XP` and `+1 DEF` — your Pokémon is never lost.
+
 ---
 
 ## Build from Source

@@ -1,6 +1,7 @@
 #include "wear_bridge.h"
 #include "Arduino.h"
 #include "Preferences.h"
+#include "types_gen1.h"
 
 #include <cassert>
 #include <cstdio>
@@ -142,6 +143,34 @@ int main() {
     if ((iconBuf[i] >> 24) == 0xFF) opaquePixels++;
   }
   assert(opaquePixels > 200);
+
+  // Verify Gen-1 type effectiveness chart
+  assert(typeEffectivenessX4(T_FIRE, T_GRASS, T_POISON) == 8);       // 2x vs Bulbasaur
+  assert(typeEffectivenessX4(T_WATER, T_ROCK, T_GROUND) == 16);      // 4x vs Geodude/Onix
+  assert(typeEffectivenessX4(T_ICE, T_DRAGON, T_FLYING) == 16);      // 4x vs Dragonite
+  assert(typeEffectivenessX4(T_ELECTRIC, T_GROUND, T_NONE) == 0);    // 0x vs Ground
+  assert(typeEffectivenessX4(T_NORMAL, T_GHOST, T_POISON) == 0);     // 0x vs Gengar
+  assert(typeEffectivenessX4(T_FIRE, T_WATER, T_NONE) == 2);         // 0.5x vs Squirtle
+
+  // Open Stat Card -> Page 1 (Battle) -> Tap BATTLE! -> Execute Special + Guard -> Back closes Battle
+  wearCoreTouch(0, 233, 340);
+  wearCoreTouch(2, 233, 180);
+  wearCoreTouch(1, 233, 100);
+  stepMs(150);
+  wearCoreRotary(1);  // Page 1: Battle
+  stepMs(150);
+  wearCoreTouch(0, 320, 320);  // BATTLE! button
+  stepMs(30);
+  wearCoreTouch(1, 320, 320);
+  stepMs(150);
+  // Tap Special move (FLAME, x=320, y=334) and advance turn animations
+  wearCoreTouch(0, 320, 334);
+  stepMs(30);
+  wearCoreTouch(1, 320, 334);
+  stepMs(1600);
+  // Back button closes Battle cleanly
+  assert(wearCoreBackPressed() == true);
+  assert(wearCoreBackPressed() == false);
 
   // Verify Preferences persisted Charmander speciesId=4 and Wear toggles to disk
   wearPrefsResetMemory();

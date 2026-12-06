@@ -1,0 +1,162 @@
+#pragma once
+
+#include "battle.h"
+#include "types_gen1.h"
+
+void closeBattle() {
+  battle.close();
+  battleFoePmd.unload();
+  screenKeyValid = false;
+  lastRender = millis() - 200u;
+}
+
+void startBattle() {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony != CER_NONE || pet.energy < 10) {
+    sfxPlay(SFX_DENY);
+    return;
+  }
+  ensureMon();
+  battle.start(pet, millis());
+  if (!battle.isOpen()) return;
+  battleFoePmd.load(battle.foe.speciesId, battle.foe.shiny);
+  sfxPlay(SFX_TAP);
+  screenKeyValid = false;
+  lastRender = millis() - 200u;
+}
+
+static void drawBattleHpBar(int x, int y, int w, int h, uint16_t hp, uint16_t maxHp) {
+  gfx->fillRoundRect(x, y, w, h, 4, UI_TRACK);
+  uint16_t pct = maxHp > 0 ? (uint16_t)((uint32_t)hp * 100U / maxHp) : 0;
+  uint16_t col = pct > 50 ? UI_BAR_OK : (pct > 20 ? UI_BAR_WARN : UI_BAR_BAD);
+  int fw = maxHp > 0 ? (int)((int32_t)(w - 4) * hp / maxHp) : 0;
+  if (fw > 0) gfx->fillRoundRect(x + 2, y + 2, fw, h - 4, 3, col);
+  gfx->drawRoundRect(x, y, w, h, 4, UI_INK);
+}
+
+static void drawBattleBtn(int x, int y, int w, int h, const char *label, uint16_t bg, uint16_t fg) {
+  gfx->fillRoundRect(x, y, w, h, 10, bg);
+  gfx->drawRoundRect(x, y, w, h, 10, UI_INK);
+  gfx->setTextColor(fg);
+  setSize(2);
+  setCur(x + (w - textW(label, 2)) / 2, y + (h - 14) / 2);
+  printT(label);
+}
+
+static uint8_t battleSpriteAct(const PmdMon &m, bool atk, bool hurt) {
+  if (atk && m.has(PMD_ATTACK)) return PMD_ATTACK;
+  if (hurt && m.has(PMD_HURT)) return PMD_HURT;
+  return PMD_IDLE;
+}
+
+void renderBattle() {
+  uint32_t now = millis();
+  battle.update(pet, now);
+  if (!battle.isOpen()) return;
+
+  bool bNight = (sceneHour() < 6 || sceneHour() >= 20);
+  drawScene(DEX_TBL[battle.foe.speciesId].biome, now, bNight);
+  gfx->fillRect(0, 236, LCD_WIDTH, LCD_HEIGHT - 236, UI_BG_DAY);
+  gfx->fillRect(0, 236, LCD_WIDTH, 2, UI_INK);
+
+  char fHead[32];
+  snprintf(fHead, sizeof(fHead), "%s%s Lv.%u",
+           battle.foe.shiny ? "*" : "", dexName(battle.foe.speciesId), battle.foe.level);
+  gfx->setTextColor(bNight ? UI_INK_NIGHT : UI_INK);
+  setSize(2);
+  setCur(centerX(fHead, 2), 26);
+  printT(fHead);
+
+  const char *fType = TYPE_NAMES[battle.foe.type1];
+  int fBadgeW = textW(fType, 1) + 14;
+  int fBadgeX = battle.isBoss ? (CX - fBadgeW - 4) : (CX - fBadgeW / 2);
+  gfx->fillRoundRect(fBadgeX, 46, fBadgeW, 14, 4, TYPE_COLORS[battle.foe.type1]);
+  gfx->setTextColor(UI_WHITE);
+  setSize(1);
+  setCur(fBadgeX + 7, 49);
+  printT(fType);
+  if (battle.isBoss) {
+    gfx->fillRoundRect(CX + 4, 46, 42, 14, 4, UI_BAR_BAD);
+    gfx->setTextColor(UI_WHITE);
+    setCur(CX + 13, 49);
+    printT("BOSS");
+  }
+  drawBattleHpBar(128 + UI_DX, 64, 210, 14, battle.foe.hp, battle.foe.maxHp);
+
+  int px = 132 + UI_DX + (battle.playerAnimAtk ? 24 : 0) - (battle.playerAnimHurt ? 10 : 0);
+  int fx = 334 + UI_DX - (battle.foeAnimAtk ? 24 : 0) + (battle.foeAnimHurt ? 10 : 0);
+  if (pmd.loaded) {
+    drawPmdAct(battleSpriteAct(pmd, battle.playerAnimAtk, battle.playerAnimHurt),
+               px, 224, now, true, false, 3);
+  }
+  if (battleFoePmd.loaded) {
+    drawPmdActM(battleFoePmd, battleSpriteAct(battleFoePmd, battle.foeAnimAtk, battle.foeAnimHurt),
+                fx, 200, now, true, false, 3);
+  }
+
+  const char *pName = pet.nick[0] ? pet.nick : dexName(battle.player.speciesId);
+  char pHead[28];
+  snprintf(pHead, sizeof(pHead), "%s Lv.%u", pName, battle.player.level);
+  gfx->setTextColor(UI_INK);
+  setSize(2);
+  setCur(58 + UI_DX, 243);
+  printT(pHead);
+
+  for (int i = 0; i < 3; i++) {
+    int cx = 360 + UI_DX + i * 18, cy = 250;
+    if (i < battle.player.charges) gfx->fillCircle(cx, cy, 6, UI_BAR_WARN);
+    gfx->drawCircle(cx, cy, 6, UI_INK);
+  }
+  drawBattleHpBar(58 + UI_DX, 263, 350, 14, battle.player.hp, battle.player.maxHp);
+
+  uint16_t logCol = battle.phase == B_VICTORY ? UI_BAR_OK
+                  : (battle.phase == B_DEFEAT ? UI_BAR_BAD : UI_INK);
+  gfx->setTextColor(logCol);
+  setSize(2);
+  setCur(centerX(battle.logLine, 2), 285);
+  printT(battle.logLine);
+
+  if (battle.phase == B_VICTORY || battle.phase == B_DEFEAT) {
+    drawBattleBtn(86 + UI_DX, 328, 140, 50, "NEXT", UI_BAR_OK, UI_BG_DAY);
+    drawBattleBtn(240 + UI_DX, 328, 140, 50, "EXIT", UI_WHITE, UI_INK);
+  } else {
+    bool ready = (battle.phase == B_INPUT);
+    drawBattleBtn(58 + UI_DX, 312, 168, 44, "TACKLE", ready ? UI_WHITE : UI_TRACK, UI_INK);
+    bool canSpec = ready && battle.player.charges > 0;
+    uint16_t specBg = canSpec ? TYPE_COLORS[battle.player.type1] : UI_TRACK;
+    drawBattleBtn(240 + UI_DX, 312, 168, 44, TYPE_MOVES[battle.player.type1],
+                  specBg, canSpec ? UI_WHITE : UI_INK);
+    drawBattleBtn(92 + UI_DX, 364, 134, 44, "GUARD", ready ? UI_BAR_WARN : UI_TRACK, UI_INK);
+    drawBattleBtn(240 + UI_DX, 364, 134, 44, "RUN", UI_WHITE, UI_INK);
+  }
+  flushUI();
+}
+
+void battleTap(int16_t x, int16_t y) {
+  if (!battle.isOpen()) return;
+  if (battle.phase == B_VICTORY || battle.phase == B_DEFEAT) {
+    if (y >= 328 && y <= 378) {
+      if (x >= 86 + UI_DX && x <= 226 + UI_DX) {
+        if (pet.energy >= 10) startBattle();
+        else closeBattle();
+        return;
+      }
+      if (x >= 240 + UI_DX && x <= 380 + UI_DX) {
+        closeBattle();
+        return;
+      }
+    }
+    return;
+  }
+  if (y >= 364 && y <= 408 && x >= 240 + UI_DX && x <= 374 + UI_DX) {
+    sfxPlay(SFX_TAP);
+    closeBattle();
+    return;
+  }
+  if (battle.phase != B_INPUT) return;
+  if (y >= 312 && y <= 356) {
+    if (x >= 58 + UI_DX && x <= 226 + UI_DX) battle.chooseAction(BACT_TACKLE, pet, millis());
+    else if (x >= 240 + UI_DX && x <= 408 + UI_DX) battle.chooseAction(BACT_SPECIAL, pet, millis());
+  } else if (y >= 364 && y <= 408 && x >= 92 + UI_DX && x <= 226 + UI_DX) {
+    battle.chooseAction(BACT_GUARD, pet, millis());
+  }
+}

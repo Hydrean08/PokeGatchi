@@ -84,6 +84,7 @@ bool wearCoreBackPressed() {
   else if (cardOpen) cardOpen = false;
   else if (gameOpen) gameOpen = false;
   else if (sackOpen) sackOpen = false;
+  else if (battle.isOpen()) closeBattle();
   else handled = false;
   if (handled) {
     screenKeyValid = false;

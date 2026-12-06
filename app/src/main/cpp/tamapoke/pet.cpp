@@ -511,6 +511,35 @@ uint8_t Pet::trainStrength(uint16_t hits) {
   return gain;
 }
 
+void Pet::battleResult(bool won, bool isBoss) {
+  if (ceremony != CER_NONE || isEgg()) return;
+  energy = dropTo(energy, 8, 5);
+  fullness = dropTo(fullness, 4, 5);
+  weight = weight > 4 ? static_cast<uint8_t>(weight - 4) : 0;
+
+  if (won) {
+    battleWins++;
+    battleStreak++;
+    if (battleStreak > battleBestStreak) battleBestStreak = battleStreak;
+    joy = clamp100(joy + 15);
+    ageMinutes += isBoss ? 25U : 10U;
+    uint16_t nextAtk = static_cast<uint16_t>(trAtk) + (isBoss ? 3U : 2U);
+    uint16_t nextDef = static_cast<uint16_t>(trDef) + 1U;
+    trAtk = nextAtk > 100U ? 100 : static_cast<uint8_t>(nextAtk);
+    trDef = nextDef > 100U ? 100 : static_cast<uint8_t>(nextDef);
+    heartUntil = millis() + HEART_MS;
+    addBond(isBoss ? 4 : 2);
+  } else {
+    battleStreak = 0;
+    ageMinutes += 4U;
+    if (trDef < 100) trDef++;
+  }
+
+  registerCare();
+  checkMedals();
+  save();
+}
+
 void Pet::play() {
   if (ceremony != CER_NONE) return;
   if (isEgg() || sleeping) return;
@@ -659,6 +688,9 @@ void Pet::save() {
   prefs.putUShort("mstone", lastMilestone);
   prefs.putUShort("ghi", gameHi);
   prefs.putUShort("shi", strHi);
+  prefs.putUShort("bwin", battleWins);
+  prefs.putUShort("bstr", battleStreak);
+  prefs.putUShort("bbst", battleBestStreak);
   prefs.putUInt("stpd", stepsToday);
   prefs.putUInt("stpt", totalSteps);
   prefs.putUInt("stpday", lastStepDay);
@@ -716,6 +748,9 @@ void Pet::load() {
   lastMilestone = prefs.getUShort("mstone", 0);
   gameHi = prefs.getUShort("ghi", 0);
   strHi = prefs.getUShort("shi", 0);
+  battleWins = prefs.getUShort("bwin", 0);
+  battleStreak = prefs.getUShort("bstr", 0);
+  battleBestStreak = prefs.getUShort("bbst", 0);
   stepsToday = prefs.getUInt("stpd", 0);
   totalSteps = prefs.getUInt("stpt", 0);
   lastStepDay = prefs.getUInt("stpday", 0);
