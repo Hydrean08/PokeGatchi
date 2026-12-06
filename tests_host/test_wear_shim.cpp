@@ -126,6 +126,23 @@ int main() {
   assert(snap.minutesToEvolve > 0);
   assert(std::strcmp(snap.petName, "CHARMANDER") == 0);
 
+  // Verify watch face complication snapshot and 64x64 sprite icon rendering
+  WearComplicationSnapshot comp{};
+  wearCoreGetComplicationSnapshot(&comp);
+  assert(comp.speciesId == 4);
+  assert(comp.level >= 1);
+  assert(comp.stepsToday == 500);
+  assert((comp.flags & (1 << 6)) != 0);  // stepsEnabled
+  assert((comp.flags & (1 << 7)) != 0);  // evolvesPossible
+  assert(std::strcmp(comp.petName, "CHARMANDER") == 0);
+  uint32_t iconBuf[64 * 64];
+  assert(wearCoreRenderPetIcon(iconBuf, 64) == true);
+  int opaquePixels = 0;
+  for (int i = 0; i < 64 * 64; i++) {
+    if ((iconBuf[i] >> 24) == 0xFF) opaquePixels++;
+  }
+  assert(opaquePixels > 200);
+
   // Verify Preferences persisted Charmander speciesId=4 and Wear toggles to disk
   wearPrefsResetMemory();
   wearPrefsSetDir(tmpDir);

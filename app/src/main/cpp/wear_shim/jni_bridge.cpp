@@ -214,4 +214,45 @@ Java_com_tamapoke_watch_MainActivity_nativeGetPetName(JNIEnv *env, jobject) {
   return env->NewStringUTF(snap.petName);
 }
 
+JNIEXPORT jintArray JNICALL
+Java_com_tamapoke_watch_MainActivity_nativeGetComplicationSnapshot(JNIEnv *env, jobject) {
+  WearComplicationSnapshot snap{};
+  wearCoreGetComplicationSnapshot(&snap);
+  jintArray arr = env->NewIntArray(11);
+  if (!arr) return nullptr;
+  jint vals[11] = {
+      snap.speciesId,
+      snap.level,
+      snap.fullness,
+      snap.joy,
+      snap.energy,
+      snap.hygiene,
+      snap.eggCracks,
+      snap.flags,
+      snap.ageMinutes,
+      snap.evolveTargetAgeMin,
+      snap.stepsToday,
+  };
+  env->SetIntArrayRegion(arr, 0, 11, vals);
+  return arr;
+}
+
+JNIEXPORT jintArray JNICALL
+Java_com_tamapoke_watch_MainActivity_nativeRenderPetIcon(JNIEnv *env, jobject, jint size) {
+  if (size <= 8 || size > 128) return nullptr;
+  const int count = size * size;
+  auto *buf = new uint32_t[count];
+  bool ok = wearCoreRenderPetIcon(buf, size);
+  if (!ok) {
+    delete[] buf;
+    return nullptr;
+  }
+  jintArray arr = env->NewIntArray(count);
+  if (arr) {
+    env->SetIntArrayRegion(arr, 0, count, reinterpret_cast<const jint *>(buf));
+  }
+  delete[] buf;
+  return arr;
+}
+
 }  // extern "C"

@@ -223,3 +223,114 @@ void wearCoreGetNotifSnapshot(WearNotifSnapshot *out) {
     out->minutesToFarewell = static_cast<int32_t>(FAREWELL_AGE_MIN - pet.ageMinutes);
   }
 }
+
+void wearCoreGetComplicationSnapshot(WearComplicationSnapshot *out) {
+  if (!out) return;
+  std::memset(out, 0, sizeof(*out));
+  out->speciesId = -1;
+  out->evolveTargetAgeMin = -1;
+  if (!gInitialized) return;
+
+  out->speciesId = pet.speciesId;
+  out->level = pet.level();
+  out->fullness = pet.fullness;
+  out->joy = pet.joy;
+  out->energy = pet.energy;
+  out->hygiene = pet.hygiene;
+  out->eggCracks = pet.eggCracks();
+  out->ageMinutes = static_cast<int32_t>(pet.ageMinutes);
+  out->stepsToday = static_cast<int32_t>(pet.stepsToday);
+
+  int32_t flags = 0;
+  if (pet.sleeping) flags |= (1 << 0);
+  if (pet.isEgg()) flags |= (1 << 1);
+  if (pet.awaitingStarter()) flags |= (1 << 2);
+  if (pet.shiny) flags |= (1 << 3);
+  if (pet.wantEvolveButton()) flags |= (1 << 4);
+  if (pet.wantFarewellButton()) flags |= (1 << 5);
+  if (gStepsEnabled) flags |= (1 << 6);
+
+  if (!pet.isEgg() && !pet.awaitingStarter() && pet.speciesId >= 1 && pet.speciesId <= 151) {
+    const DexEntry &d = DEX_TBL[pet.speciesId];
+    if (d.evolvesTo != 0) {
+      flags |= (1 << 7);
+      uint32_t neededLv = static_cast<uint32_t>(d.evolveLevel) + pet.careMistakes;
+      out->evolveTargetAgeMin = static_cast<int32_t>(neededLv > 1U ? (neededLv - 1U) * MINUTES_PER_LEVEL : 0U);
+    }
+    const char *nm = pet.nick[0] ? pet.nick : dexName(pet.speciesId);
+    std::strncpy(out->petName, nm, sizeof(out->petName) - 1);
+  } else {
+    std::strncpy(out->petName, "TamaPoke", sizeof(out->petName) - 1);
+  }
+  out->flags = flags;
+}
+
+static uint32_t rgb565ToArgb(uint16_t c) {
+  uint32_t r = ((c >> 11) & 31u) * 255u / 31u;
+  uint32_t g = ((c >> 5) & 63u) * 255u / 63u;
+  uint32_t b = (c & 31u) * 255u / 31u;
+  return 0xFF000000u | (r << 16) | (g << 8) | b;
+}
+
+static void renderEggIcon(uint32_t *argbOut, int size) {
+  int cx = size / 2, cy = size / 2 + 2;
+  int rx = size / 3, ry = (size * 2) / 5;
+  uint32_t spot = (pet.eggRarity() == R_LEGENDARIO) ? 0xFFE8A23Cu
+                : (pet.eggRarity() == R_RARO)       ? 0xFF568CE8u
+                                                    : 0xFF4FB864u;
+  for (int y = 0; y < size; y++) {
+    for (int x = 0; x < size; x++) {
+      float dx = static_cast<float>(x - cx) / static_cast<float>(rx);
+      float dy = static_cast<float>(y - cy) / static_cast<float>(ry);
+      float narrow = dy < 0.0f ? (1.0f + (-dy) * 0.22f) : 1.0f;
+      float dist = (dx * narrow) * (dx * narrow) + dy * dy;
+      if (dist > 1.0f) continue;
+      uint32_t col = dist >= 0.78f ? 0xFF2A2A36u : 0xFFF2EFE1u;
+      int s1x = x - (cx - rx / 3), s1y = y - (cy - ry / 5);
+      int s2x = x - (cx + rx / 3), s2y = y - (cy + ry / 5);
+      if (dist < 0.78f && (s1x * s1x + s1y * s1y <= 18 || s2x * s2x + s2y * s2y <= 22)) col = spot;
+      argbOut[y * size + x] = col;
+    }
+  }
+}
+
+bool wearCoreRenderPetIcon(uint32_t *argbOut, int size) {
+  if (!gInitialized || !argbOut || size <= 8) return false;
+  std::memset(argbOut, 0, static_cast<size_t>(size) * size * sizeof(uint32_t));
+  if (pet.awaitingStarter()) return false;
+  if (pet.isEgg()) { renderEggIcon(argbOut, size); return true; }
+  if (!pmd.loaded || !pmd.has(PMD_IDLE)) return false;
+
+  const PmdAct &a = pmd.acts[PMD_IDLE];
+  if (!a.data || a.w == 0 || a.h == 0) return false;
+  int minX = a.w, maxX = -1, minY = a.h, maxY = -1;
+  for (int y = 0; y < a.h; y++) {
+    for (int x = 0; x < a.w; x++) {
+      if (a.data[y * a.w + x] != 0xFF) {
+        minX = std::min(minX, x); maxX = std::max(maxX, x);
+        minY = std::min(minY, y); maxY = std::max(maxY, y);
+      }
+    }
+  }
+  if (maxX < minX || maxY < minY) return false;
+
+  int bw = maxX - minX + 1, bh = maxY - minY + 1;
+  int scale = std::max(1, std::min((size - 6) / bw, (size - 6) / bh));
+  int ox = (size - bw * scale) / 2, oy = (size - bh * scale) / 2;
+  for (int y = 0; y < bh; y++) {
+    for (int x = 0; x < bw; x++) {
+      uint8_t idx = a.data[(minY + y) * a.w + (minX + x)];
+      if (idx == 0xFF || idx >= pmd.palCount) continue;
+      uint32_t col = rgb565ToArgb(pmd.pal[idx]);
+      for (int sy = 0; sy < scale; sy++) {
+        int py = oy + y * scale + sy;
+        if (py < 0 || py >= size) continue;
+        for (int sx = 0; sx < scale; sx++) {
+          int px = ox + x * scale + sx;
+          if (px >= 0 && px < size) argbOut[py * size + px] = col;
+        }
+      }
+    }
+  }
+  return true;
+}

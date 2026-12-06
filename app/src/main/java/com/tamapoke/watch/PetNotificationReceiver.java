@@ -17,9 +17,11 @@ public class PetNotificationReceiver extends BroadcastReceiver {
         String action = intent.getAction();
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
             PetNotificationScheduler.rescheduleAfterBoot(context);
+            TamaPokeComplicationService.requestUpdate(context);
             return;
         }
         if (!PetNotificationScheduler.ACTION_PET_ALERT.equals(action)) return;
+        TamaPokeComplicationService.requestUpdate(context);
         if (!PetNotificationScheduler.isEnabledInPrefs(context)) return;
 
         if (Build.VERSION.SDK_INT >= 33 &&

@@ -28,6 +28,7 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity implements SurfaceHolder.Callback, Choreographer.FrameCallback {
     private static final int CANVAS_SIZE = 466;
+    private static final int COMPLICATION_ICON_SIZE = 64;
     private static final int FEATURE_STEPS = 0;
     private static final int FEATURE_NOTIFS = 1;
     private static final int REQ_PERM_STEPS = 201;
@@ -73,6 +74,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
     private native void nativeAddSteps(int delta);
     private native int[] nativeGetNotifSchedule();
     private native String nativeGetPetName();
+    private native int[] nativeGetComplicationSnapshot();
+    private native int[] nativeRenderPetIcon(int size);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -107,6 +110,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
         });
         nativeInit(getAssets(), getFilesDir().getAbsolutePath());
         syncWearOptionsWithPermissions();
+        publishComplicationState();
     }
 
     private void hideSystemBars() {
@@ -162,6 +166,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
         } catch (IllegalArgumentException ignored) {
         }
         nativeOnPause();
+        publishComplicationState();
         if (notifsEnabled && hasNotifPermission()) {
             PetNotificationScheduler.scheduleFromSnapshot(this, nativeGetNotifSchedule(), nativeGetPetName());
         } else {
@@ -316,6 +321,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
     private boolean hasNotifPermission() {
         if (Build.VERSION.SDK_INT < 33) return true;
         return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void publishComplicationState() {
+        int[] snap = nativeGetComplicationSnapshot();
+        String name = nativeGetPetName();
+        ComplicationStateStore.saveSnapshot(this, snap, name);
+        int[] iconPixels = nativeRenderPetIcon(COMPLICATION_ICON_SIZE);
+        ComplicationStateStore.savePetIcon(this, iconPixels, COMPLICATION_ICON_SIZE);
+        TamaPokeComplicationService.requestUpdate(this);
     }
 
     @Override

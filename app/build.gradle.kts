@@ -11,8 +11,8 @@ android {
         applicationId = "com.tamapoke.watch"
         minSdk = 30
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.21-wear2"
+        versionCode = 3
+        versionName = "1.21-wear3"
 
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
@@ -53,4 +53,8 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+}
+
+dependencies {
+    implementation("androidx.wear.watchface:watchface-complications-data-source:1.2.1")
 }
