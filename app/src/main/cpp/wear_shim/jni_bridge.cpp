@@ -15,12 +15,19 @@ JavaVM *gVm = nullptr;
 jobject gActivity = nullptr;
 jmethodID gPlayAudioMid = nullptr;
 jmethodID gRasterTextMid = nullptr;
+jmethodID gToggleReqMid = nullptr;
 
 JNIEnv *getEnv() {
   if (!gVm) return nullptr;
   JNIEnv *env = nullptr;
   if (gVm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK) return nullptr;
   return env;
+}
+
+void onToggleRequest(int feature, bool enable) {
+  JNIEnv *env = getEnv();
+  if (!env || !gActivity || !gToggleReqMid) return;
+  env->CallVoidMethod(gActivity, gToggleReqMid, static_cast<jint>(feature), enable ? JNI_TRUE : JNI_FALSE);
 }
 
 void onAudioPcm(const int16_t *samples, int count) {
@@ -94,10 +101,12 @@ Java_com_tamapoke_watch_MainActivity_nativeInit(JNIEnv *env, jobject thiz, jobje
   jclass cls = env->GetObjectClass(thiz);
   gPlayAudioMid = env->GetMethodID(cls, "playPcmAudio", "([S)V");
   gRasterTextMid = env->GetMethodID(cls, "rasterizeUtf8Text", "(Ljava/lang/String;IZ)[I");
+  gToggleReqMid = env->GetMethodID(cls, "onWearToggleRequested", "(IZ)V");
   env->DeleteLocalRef(cls);
 
   wearSetAssetManager(AAssetManager_fromJava(env, assetMgr));
   wearSetAudioCallback(onAudioPcm);
+  wearSetToggleRequestCallback(onToggleRequest);
   WearUtf8TextHooks textHooks{onUtf8Measure, onUtf8Draw};
   wearSetUtf8TextHooks(textHooks);
 
@@ -156,6 +165,53 @@ Java_com_tamapoke_watch_MainActivity_nativeOnResume(JNIEnv *, jobject) {
 JNIEXPORT void JNICALL
 Java_com_tamapoke_watch_MainActivity_nativeSetBattery(JNIEnv *, jobject, jint percent, jboolean charging) {
   wearSetBatteryState(percent, charging == JNI_TRUE);
+}
+
+JNIEXPORT jbooleanArray JNICALL
+Java_com_tamapoke_watch_MainActivity_nativeGetWearOptions(JNIEnv *env, jobject) {
+  jbooleanArray arr = env->NewBooleanArray(2);
+  if (!arr) return nullptr;
+  jboolean vals[2] = {
+      static_cast<jboolean>(wearStepsEnabled() ? JNI_TRUE : JNI_FALSE),
+      static_cast<jboolean>(wearNotifsEnabled() ? JNI_TRUE : JNI_FALSE),
+  };
+  env->SetBooleanArrayRegion(arr, 0, 2, vals);
+  return arr;
+}
+
+JNIEXPORT void JNICALL
+Java_com_tamapoke_watch_MainActivity_nativeSetWearOptions(JNIEnv *, jobject, jboolean stepsOn, jboolean notifsOn) {
+  wearCoreSetOptions(stepsOn == JNI_TRUE, notifsOn == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
+Java_com_tamapoke_watch_MainActivity_nativeAddSteps(JNIEnv *, jobject, jint delta) {
+  if (delta > 0) wearCoreAddSteps(static_cast<uint32_t>(delta));
+}
+
+JNIEXPORT jintArray JNICALL
+Java_com_tamapoke_watch_MainActivity_nativeGetNotifSchedule(JNIEnv *env, jobject) {
+  WearNotifSnapshot snap{};
+  wearCoreGetNotifSnapshot(&snap);
+  jintArray arr = env->NewIntArray(6);
+  if (!arr) return nullptr;
+  jint vals[6] = {
+      snap.notifsEnabled ? 1 : 0,
+      snap.minutesToCare,
+      snap.minutesToRested,
+      snap.minutesToEvolve,
+      snap.minutesToFarewell,
+      snap.minutesToHatch,
+  };
+  env->SetIntArrayRegion(arr, 0, 6, vals);
+  return arr;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_tamapoke_watch_MainActivity_nativeGetPetName(JNIEnv *env, jobject) {
+  WearNotifSnapshot snap{};
+  wearCoreGetNotifSnapshot(&snap);
+  return env->NewStringUTF(snap.petName);
 }
 
 }  // extern "C"

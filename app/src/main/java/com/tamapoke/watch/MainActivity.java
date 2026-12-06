@@ -1,10 +1,12 @@
 package com.tamapoke.watch;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -12,6 +14,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.InputDevice;
@@ -21,9 +24,14 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.widget.Toast;
 
 public class MainActivity extends Activity implements SurfaceHolder.Callback, Choreographer.FrameCallback {
     private static final int CANVAS_SIZE = 466;
+    private static final int FEATURE_STEPS = 0;
+    private static final int FEATURE_NOTIFS = 1;
+    private static final int REQ_PERM_STEPS = 201;
+    private static final int REQ_PERM_NOTIFS = 202;
 
     static {
         System.loadLibrary("tamapoke_wear");
@@ -36,9 +44,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
     private final Paint drawPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final AudioSynthPlayer audioPlayer = new AudioSynthPlayer();
     private final Utf8TextRasterizer textRasterizer = new Utf8TextRasterizer();
+    private StepTracker stepTracker;
 
     private boolean surfaceReady = false;
     private boolean running = false;
+    private boolean stepsEnabled = false;
+    private boolean notifsEnabled = false;
     private int viewWidth = CANVAS_SIZE;
     private int viewHeight = CANVAS_SIZE;
 
@@ -57,6 +68,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
     private native void nativeOnPause();
     private native void nativeOnResume();
     private native void nativeSetBattery(int percent, boolean charging);
+    private native boolean[] nativeGetWearOptions();
+    private native void nativeSetWearOptions(boolean stepsOn, boolean notifsOn);
+    private native void nativeAddSteps(int delta);
+    private native int[] nativeGetNotifSchedule();
+    private native String nativeGetPetName();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -84,7 +100,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
         setContentView(surfaceView);
         surfaceView.requestFocus();
         hideSystemBars();
+        stepTracker = new StepTracker(this, delta -> {
+            if (stepsEnabled && delta > 0) {
+                nativeAddSteps(delta);
+            }
+        });
         nativeInit(getAssets(), getFilesDir().getAbsolutePath());
+        syncWearOptionsWithPermissions();
     }
 
     private void hideSystemBars() {
@@ -119,6 +141,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
         Intent sticky = registerReceiver(null, batFilter);
         if (sticky != null) updateBatteryFromIntent(sticky);
         nativeOnResume();
+        PetNotificationScheduler.cancelAll(this, false);
+        syncWearOptionsWithPermissions();
+        if (stepsEnabled) {
+            stepTracker.start();
+        }
         running = true;
         Choreographer.getInstance().postFrameCallback(this);
     }
@@ -127,11 +154,19 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
     protected void onPause() {
         running = false;
         Choreographer.getInstance().removeFrameCallback(this);
+        if (stepTracker != null) {
+            stepTracker.stop();
+        }
         try {
             unregisterReceiver(batteryReceiver);
         } catch (IllegalArgumentException ignored) {
         }
         nativeOnPause();
+        if (notifsEnabled && hasNotifPermission()) {
+            PetNotificationScheduler.scheduleFromSnapshot(this, nativeGetNotifSchedule(), nativeGetPetName());
+        } else {
+            PetNotificationScheduler.cancelAll(this, true);
+        }
         super.onPause();
     }
 
@@ -210,5 +245,96 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
 
     public int[] rasterizeUtf8Text(String text, int size, boolean drawPixels) {
         return textRasterizer.rasterize(text, size, drawPixels);
+    }
+
+    public void onWearToggleRequested(int feature, boolean enable) {
+        if (feature == FEATURE_STEPS) {
+            handleStepsToggle(enable);
+        } else if (feature == FEATURE_NOTIFS) {
+            handleNotifsToggle(enable);
+        }
+    }
+
+    private void handleStepsToggle(boolean enable) {
+        if (!enable) {
+            stepsEnabled = false;
+            stepTracker.stop();
+            stepTracker.resetBaseline();
+            nativeSetWearOptions(stepsEnabled, notifsEnabled);
+            return;
+        }
+        if (!stepTracker.isSupported()) {
+            Toast.makeText(this, "No step sensor on device", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (hasActivityPermission()) {
+            stepsEnabled = true;
+            stepTracker.resetBaseline();
+            stepTracker.start();
+            nativeSetWearOptions(stepsEnabled, notifsEnabled);
+        } else {
+            requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION}, REQ_PERM_STEPS);
+        }
+    }
+
+    private void handleNotifsToggle(boolean enable) {
+        if (!enable) {
+            notifsEnabled = false;
+            PetNotificationScheduler.cancelAll(this, true);
+            nativeSetWearOptions(stepsEnabled, notifsEnabled);
+            return;
+        }
+        if (hasNotifPermission()) {
+            notifsEnabled = true;
+            PetNotificationScheduler.ensureChannel(this);
+            nativeSetWearOptions(stepsEnabled, notifsEnabled);
+        } else {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_PERM_NOTIFS);
+        }
+    }
+
+    private void syncWearOptionsWithPermissions() {
+        boolean[] opts = nativeGetWearOptions();
+        boolean savedSteps = opts != null && opts.length >= 2 && opts[0];
+        boolean savedNotifs = opts != null && opts.length >= 2 && opts[1];
+        boolean effectiveSteps = savedSteps && hasActivityPermission() && stepTracker.isSupported();
+        boolean effectiveNotifs = savedNotifs && hasNotifPermission();
+        stepsEnabled = effectiveSteps;
+        notifsEnabled = effectiveNotifs;
+        if (effectiveSteps != savedSteps || effectiveNotifs != savedNotifs) {
+            nativeSetWearOptions(stepsEnabled, notifsEnabled);
+        }
+        if (notifsEnabled) {
+            PetNotificationScheduler.ensureChannel(this);
+        }
+    }
+
+    private boolean hasActivityPermission() {
+        return checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean hasNotifPermission() {
+        if (Build.VERSION.SDK_INT < 33) return true;
+        return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        boolean granted = grantResults != null && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (requestCode == REQ_PERM_STEPS && granted && stepTracker.isSupported()) {
+            stepsEnabled = true;
+            stepTracker.resetBaseline();
+            stepTracker.start();
+            nativeSetWearOptions(stepsEnabled, notifsEnabled);
+        } else if (requestCode == REQ_PERM_NOTIFS && granted) {
+            notifsEnabled = true;
+            PetNotificationScheduler.ensureChannel(this);
+            nativeSetWearOptions(stepsEnabled, notifsEnabled);
+        }
+        if (surfaceReady && nativeStep(frameBitmap)) {
+            drawFrame();
+        }
     }
 }

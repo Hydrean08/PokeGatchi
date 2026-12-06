@@ -45,13 +45,38 @@ Download the latest `.apk` from the **[Releases](../../releases)** page, then in
 |---|---|
 | **Tap** | Hatch egg, pet creature, press bottom icons (Feed / Play / Sleep Light / Bath), navigate menus |
 | **Swipe left / right** | Open Pokédex gallery; flip pages in gallery & stat card |
-| **Swipe up** | Open Stat Card (Profile / Battle / Medals / Progress; tap name on Profile to rename) |
-| **Swipe down** | Open Settings (Clock, Sound volume/mute, Brightness, 9 UI languages) |
+| **Swipe up** | Open Stat Card (Profile / Battle / Medals / Progress & Steps; tap name on Profile to rename) |
+| **Swipe down** | Open Settings (Clock, Sound, Brightness, 9 UI languages, **Steps** toggle, **Alerts** toggle) |
 | **Long press (3s)** on creature | Release dialog |
 | **Watch Back button** | Close active overlay/minigame/gallery, or save & exit from main screen |
 | **Touch / rotary bezel** | Flip pages in Pokédex gallery and Stat Card |
 
 > **Battery & offline progress:** Closing the app or letting the watch screen sleep pauses active decay and saves your timestamp. When you reopen TamaPoke, `syncClock()` catches up age, energy recovery during sleep, and gentle offline decay (up to 2 weeks, floored so your Pokémon won't run away while the app is closed).
+
+---
+
+## Steps & Notifications (Optional Wear OS Extras)
+
+Both features are **off by default** and can be toggled independently in **Settings** (swipe down from the main screen → tap **STEPS** or **ALERTS**). Turning a toggle on prompts for its Wear OS permission (`Physical activity` for Steps, `Notifications` for Alerts). Turning it off immediately stops tracking or cancels scheduled alerts.
+
+### Step Counter
+- **How it works:** Reads the watch's hardware step counter (`Sensor.TYPE_STEP_COUNTER`) whenever you open TamaPoke and while the app is on screen, then unregisters when you leave — **no background sensor drain**. Steps walked while the app is closed are applied automatically the next time you open it (reboot-safe, and leftover partial steps carry over between opens).
+- **How steps affect your Pokémon:**
+  - **Eggs:** Every **100 steps** cracks the egg (**300 steps** hatches it; any leftover steps carry over to the hatched Pokémon).
+  - **Every 100 steps (awake):** Burns **−2 Weight**, adds **+2 Joy**, and grants **+2 minutes of bonus XP/age** (3,000 steps = +1 bonus level).
+  - **Every 500 steps (awake):** Grants **+1 Speed (`SPD`) training**, **+1 Bond** (respecting the daily cap), and counts toward your **daily care streak**.
+  - **While sleeping:** Steps are still added to your daily total without waking your Pokémon or draining Energy.
+  - **Where to see them:** Today's step count is displayed on **Stat Card → Page 4 (Progress)**.
+
+### Notifications (Alerts)
+- **How it works:** Instead of running a battery-draining background service, TamaPoke calculates upcoming milestones from your Pokémon's saved state when you close or minimize the app and schedules lightweight local watch notifications via `AlarmManager` (`setAndAllowWhileIdle`). Pending alerts automatically survive a watch reboot and are cleared as soon as you reopen the app.
+- **What triggers a notification:**
+  - **Needs care:** When Hunger, Joy, Energy, or Hygiene is projected to drop to `30` or below while awake (minimum 15-minute cooldown after closing).
+  - **Fully rested:** When a sleeping Pokémon recovers Energy to `100` (minimum 10-minute delay).
+  - **Ready to evolve:** When your Pokémon reaches its required evolution level (including any delay from care slip-ups).
+  - **Ready for farewell:** When a final-form Pokémon reaches 3 days of age.
+  - **Egg ready to hatch:** When an unhatched egg reaches 3 minutes.
+- **Note:** Because alerts use battery-friendly Doze-safe alarms, delivery may shift by a few minutes when the watch is idle. Offline care rules remain forgiving (stats floor at 15 while closed so your Pokémon will not run away).
 
 ---
 

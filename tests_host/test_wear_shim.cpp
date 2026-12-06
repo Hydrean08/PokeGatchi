@@ -82,16 +82,65 @@ int main() {
   assert(wearCoreBackPressed() == true);   // closed Gallery
   assert(wearCoreBackPressed() == false);  // back on main screen -> save & allow exit
 
-  // Verify Preferences persisted Charmander speciesId=4 to disk
+  // Swipe down to open Settings, verify toggles start OFF
+  assert(!wearStepsEnabled());
+  assert(!wearNotifsEnabled());
+  wearCoreTouch(0, 233, 80);
+  wearCoreTouch(2, 233, 220);
+  wearCoreTouch(1, 233, 280);
+  stepMs(150);
+
+  // Steps while OFF must be ignored
+  wearCoreAddSteps(500);
+  assert(wearCoreStepsToday() == 0);
+
+  // Tap STEPS pill (x=140, y=298) and ALERTS pill (x=320, y=298)
+  wearCoreTouch(0, 140, 298);
+  stepMs(30);
+  wearCoreTouch(1, 140, 298);
+  stepMs(150);
+  assert(wearStepsEnabled());
+  assert(!wearNotifsEnabled());
+
+  wearCoreTouch(0, 320, 298);
+  stepMs(30);
+  wearCoreTouch(1, 320, 298);
+  stepMs(150);
+  assert(wearStepsEnabled());
+  assert(wearNotifsEnabled());
+  writePpm((std::string(tmpDir) + "/settings.ppm").c_str(), fb, 466, 466);
+
+  // Close Settings via Back
+  assert(wearCoreBackPressed() == true);
+
+  // Steps while ON advance stepsToday and reward stats
+  wearCoreAddSteps(500);
+  assert(wearCoreStepsToday() == 500);
+
+  // Verify notification schedule snapshot for awake Charmander
+  WearNotifSnapshot snap{};
+  wearCoreGetNotifSnapshot(&snap);
+  assert(snap.notifsEnabled == true);
+  assert(snap.isActivePet == true);
+  assert(snap.minutesToCare >= 15);
+  assert(snap.minutesToEvolve > 0);
+  assert(std::strcmp(snap.petName, "CHARMANDER") == 0);
+
+  // Verify Preferences persisted Charmander speciesId=4 and Wear toggles to disk
   wearPrefsResetMemory();
   wearPrefsSetDir(tmpDir);
   Preferences p;
   assert(p.begin("tamapoke", true));
   assert(p.getShort("dexn", -1) == 4);
+  assert(p.getBool("wstep", false) == true);
+  assert(p.getBool("wntf", false) == true);
+  assert(p.getUInt("stpd", 0) == 500);
+  assert(p.getUChar("tspe", 0) >= 1);
   p.end();
 
   std::remove((std::string(tmpDir) + "/starter.ppm").c_str());
   std::remove((std::string(tmpDir) + "/hatched.ppm").c_str());
+  std::remove((std::string(tmpDir) + "/settings.ppm").c_str());
   std::remove((std::string(tmpDir) + "/tamapoke_nvs.bin").c_str());
   ::rmdir(tmpDir);
   std::printf("wear_shim host tests PASSED\n");

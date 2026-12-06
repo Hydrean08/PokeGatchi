@@ -1587,14 +1587,21 @@ static uint32_t screenKey() {
     h = mixKey(h, audioVolume());
     h = mixKey(h, userDim);
     h = mixKey(h, gLang);
+#if BOARD_WEAR_OS
+    h = mixKey(h, wearStepsEnabled());
+    h = mixKey(h, wearNotifsEnabled());
+#endif
   } else if (cardOpen) {
     for (uint32_t v : { (uint32_t)pet.speciesId, (uint32_t)pet.shiny, (uint32_t)pet.ageMinutes, (uint32_t)pet.streak,
                         (uint32_t)pet.bestStreak, (uint32_t)pet.bond, (uint32_t)pet.medals, (uint32_t)pet.weight,
                         (uint32_t)pet.trAtk, (uint32_t)pet.trDef, (uint32_t)pet.trSpe, (uint32_t)pet.geneAtk,
                         (uint32_t)pet.geneDef, (uint32_t)pet.geneSpe, (uint32_t)pet.careMistakes,
                         (uint32_t)pet.fullness, (uint32_t)pet.joy, (uint32_t)pet.energy, (uint32_t)pet.hygiene,
-                        (uint32_t)pet.berryKnown, (uint32_t)pet.strHi, (uint32_t)gLang })
+                        (uint32_t)pet.berryKnown, (uint32_t)pet.strHi, (uint32_t)pet.stepsToday, (uint32_t)gLang })
       h = mixKey(h, v);
+#if BOARD_WEAR_OS
+    h = mixKey(h, wearStepsEnabled());
+#endif
     for (const char *c = pet.nick; *c; c++) h = mixKey(h, (uint8_t)*c);
   }
   return h;
@@ -2176,8 +2183,32 @@ void drawClockBtn(int x, int y, const char *l) {
 }
 
 // pildoras de idioma centradas en y; rellena la activa
+#if BOARD_WEAR_OS
+#define CLOCK_TITLE_Y 34
+#define CLOCK_TIME_Y 76
+#define CLOCK_BTN_Y 140
+#define CLOCK_LBL_Y 204
+#define LANG_PILL_Y 234
+#define LANG_PILL_H 34
+#define WEAR_OPT_Y 280
+#define WEAR_OPT_H 36
+#define WEAR_STEP_X (58 + UI_DX)
+#define WEAR_NOTIF_X (240 + UI_DX)
+#define WEAR_OPT_W 168
+#define CLOCK_OK_Y 332
+#define CLOCK_CANCEL_Y 398
+#define CLOCK_VER_Y 426
+#else
+#define CLOCK_TITLE_Y 44
+#define CLOCK_TIME_Y 108
+#define CLOCK_BTN_Y 190
+#define CLOCK_LBL_Y 256
 #define LANG_PILL_Y 296
 #define LANG_PILL_H 30
+#define CLOCK_OK_Y 340
+#define CLOCK_CANCEL_Y 410
+#define CLOCK_VER_Y 436
+#endif
 #define LANG_PILL_X (336 + UI_DX)          // pildora de idioma (cicla LANG_COUNT al tocar)
 #define LANG_PILL_W 96
 #define SND_PILL_X (34 + UI_DX)          // pildora de sonido (cicla alto, medio, bajo y apagado)
@@ -2195,29 +2226,55 @@ static void drawLevelBars(int x, int lit) {
   }
 }
 
+#if BOARD_WEAR_OS
+static void drawWearTogglePill(int x, int y, int w, int h, const char *label, bool active, bool isBell) {
+  uint16_t bg = active ? UI_BAR_OK : UI_WHITE;
+  uint16_t fg = active ? UI_BG_DAY : UI_INK;
+  gfx->fillRoundRect(x, y, w, h, 8, bg);
+  gfx->drawRoundRect(x, y, w, h, 8, UI_INK);
+  int ix = x + 16, iy = y + h / 2;
+  if (isBell) {
+    gfx->fillCircle(ix, iy - 3, 5, fg);
+    gfx->fillRect(ix - 5, iy - 3, 11, 6, fg);
+    gfx->fillRect(ix - 7, iy + 3, 15, 2, fg);
+    gfx->fillCircle(ix, iy + 7, 2, fg);
+  } else {
+    gfx->fillCircle(ix - 3, iy - 3, 3, fg);
+    gfx->fillCircle(ix - 3, iy + 3, 2, fg);
+    gfx->fillCircle(ix + 4, iy + 1, 3, fg);
+    gfx->fillCircle(ix + 4, iy + 6, 2, fg);
+  }
+  gfx->setTextColor(fg);
+  setSize(2);
+  int tx = x + 32 + (w - 38 - textW(label, 2)) / 2;
+  setCur(tx, y + (h - 14) / 2);
+  printT(label);
+}
+#endif
+
 void renderClock() {
   gfx->fillScreen(RGB565_BLACK);
   fillBackdrop(UI_BG_DAY);
   gfx->setTextColor(UI_INK);
   setSize(3);
-  setCur(centerX(T(S_SET_TIME), 3), 44);
+  setCur(centerX(T(S_SET_TIME), 3), CLOCK_TITLE_Y);
   printT(T(S_SET_TIME));
 
   char t[8];
   snprintf(t, sizeof(t), "%02d:%02d", clockH, clockM);
   setSize(7);
-  setCur(CX - 105, 108);
+  setCur(CX - 105, CLOCK_TIME_Y);
   printT(t);
 
-  drawClockBtn(104 + UI_DX, 190, "-");  // hora -
-  drawClockBtn(170 + UI_DX, 190, "+");  // hora +
-  drawClockBtn(252 + UI_DX, 190, "-");  // min -
-  drawClockBtn(318 + UI_DX, 190, "+");  // min +
+  drawClockBtn(104 + UI_DX, CLOCK_BTN_Y, "-");  // hora -
+  drawClockBtn(170 + UI_DX, CLOCK_BTN_Y, "+");  // hora +
+  drawClockBtn(252 + UI_DX, CLOCK_BTN_Y, "-");  // min -
+  drawClockBtn(318 + UI_DX, CLOCK_BTN_Y, "+");  // min +
   setSize(2);
   gfx->setTextColor(UI_TRACK);
-  setCur(120 + UI_DX, 256);
+  setCur(120 + UI_DX, CLOCK_LBL_Y);
   printT(T(S_HOUR));
-  setCur(276 + UI_DX, 256);
+  setCur(276 + UI_DX, CLOCK_LBL_Y);
   printT(T(S_MIN));
 
   // sonido (izquierda de la fila): un altavoz y tres barras con el volumen, o una X si esta apagado
@@ -2259,31 +2316,38 @@ void renderClock() {
   snprintf(lp, sizeof(lp), "%s >", LANG_CODES[gLang]);
   gfx->setTextColor(UI_INK);
   setSize(2);
-  setCur(LANG_PILL_X + (LANG_PILL_W - textW(lp, 2)) / 2, LANG_PILL_Y + 8);
+  setCur(LANG_PILL_X + (LANG_PILL_W - textW(lp, 2)) / 2, LANG_PILL_Y + (LANG_PILL_H - 14) / 2);
   printT(lp);
 
-  gfx->fillRoundRect(133 + UI_DX, 340, 200, 48, 14, UI_BAR_OK);
+#if BOARD_WEAR_OS
+  drawWearTogglePill(WEAR_STEP_X, WEAR_OPT_Y, WEAR_OPT_W, WEAR_OPT_H,
+                     wearStepsEnabled() ? "STEPS ON" : "STEPS OFF", wearStepsEnabled(), false);
+  drawWearTogglePill(WEAR_NOTIF_X, WEAR_OPT_Y, WEAR_OPT_W, WEAR_OPT_H,
+                     wearNotifsEnabled() ? "ALERTS ON" : "ALERTS OFF", wearNotifsEnabled(), true);
+#endif
+
+  gfx->fillRoundRect(133 + UI_DX, CLOCK_OK_Y, 200, 48, 14, UI_BAR_OK);
   gfx->setTextColor(UI_BG_DAY);
   setSize(3);
-  setCur(CX - 18, 352);
+  setCur(CX - 18, CLOCK_OK_Y + 12);
   printT("OK");
 
   gfx->setTextColor(UI_TRACK);
   setSize(2);
-  setCur(centerX(T(S_CLOCK_CANCEL), 2), 410);
+  setCur(centerX(T(S_CLOCK_CANCEL), 2), CLOCK_CANCEL_Y);
   printT(T(S_CLOCK_CANCEL));
 
   // version del firmware (discreta, abajo del todo)
-  char ver[20];
+  char ver[24];
   snprintf(ver, sizeof(ver), "TamaPoke v%s", FW_VERSION);
   setSize(1);
-  setCur(centerX(ver, 1), 436);
+  setCur(centerX(ver, 1), CLOCK_VER_Y);
   printT(ver);
   flushUI();
 }
 
 void clockTap(int16_t x, int16_t y) {
-  if (y >= 190 && y <= 248) {  // fila de botones +/-
+  if (y >= CLOCK_BTN_Y && y <= CLOCK_BTN_Y + 58) {  // fila de botones +/-
     if (x >= 104 + UI_DX && x < 162 + UI_DX) clockH = (clockH + 23) % 24;
     else if (x >= 170 + UI_DX && x < 228 + UI_DX) clockH = (clockH + 1) % 24;
     else if (x >= 252 + UI_DX && x < 310 + UI_DX) clockM = (clockM + 59) % 60;
@@ -2319,7 +2383,21 @@ void clockTap(int16_t x, int16_t y) {
       return;
     }
   }
-  if (y >= 340 && y <= 388 && x >= 133 + UI_DX && x <= 333 + UI_DX) { applyClock(); return; }
+#if BOARD_WEAR_OS
+  if (y >= WEAR_OPT_Y && y <= WEAR_OPT_Y + WEAR_OPT_H) {
+    if (x >= WEAR_STEP_X && x < WEAR_STEP_X + WEAR_OPT_W) {
+      wearCoreRequestToggle(WEAR_FEATURE_STEPS, !wearStepsEnabled());
+      sfxPlay(SFX_TAP);
+      return;
+    }
+    if (x >= WEAR_NOTIF_X && x < WEAR_NOTIF_X + WEAR_OPT_W) {
+      wearCoreRequestToggle(WEAR_FEATURE_NOTIFS, !wearNotifsEnabled());
+      sfxPlay(SFX_TAP);
+      return;
+    }
+  }
+#endif
+  if (y >= CLOCK_OK_Y && y <= CLOCK_OK_Y + 48 && x >= 133 + UI_DX && x <= 333 + UI_DX) { applyClock(); return; }
 }
 
 // llama + numero de racha arriba a la izquierda
@@ -2541,8 +2619,19 @@ void renderCardProgress() {
   char ms[24];
   snprintf(ms, sizeof(ms), T(S_MISTAKES_FMT), pet.careMistakes);
   gfx->setTextColor(pet.careMistakes > 0 ? UI_BAR_BAD : UI_INK);
-  setCur(centerX(ms, 2), 312);
+  setCur(centerX(ms, 2), 308);
   printT(ms);
+
+#if BOARD_WEAR_OS
+  if (wearStepsEnabled() || pet.stepsToday > 0) {
+    char st[28];
+    snprintf(st, sizeof(st), "Steps: %lu", (unsigned long)pet.stepsToday);
+    gfx->setTextColor(wearStepsEnabled() ? UI_BAR_OK : UI_TRACK);
+    setSize(2);
+    setCur(centerX(st, 2), 336);
+    printT(st);
+  }
+#endif
 }
 
 void renderCard() {

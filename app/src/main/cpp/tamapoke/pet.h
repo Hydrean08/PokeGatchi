@@ -14,6 +14,9 @@
 #define CEREMONY_MS 10000UL                // duracion de la despedida en pantalla
 #define FAREWELL_AGE_MIN (3UL * 24 * 60)   // se despide a los 3 dias de juego (en forma final)
 #define RUNAWAY_TICKS 60                   // se escapa tras 1 h con TODO a cero
+#define STEPS_PER_REWARD 100U              // 100 steps = 1 egg crack, or walk reward tick
+#define STEPS_PER_SPEED_TRAIN 500U         // 500 steps = +1 SPD training & +1 bond
+#define MAX_STEPS_BATCH 50000U             // guard against bogus sensor spikes
 
 // milisegundos que faltan hasta `deadline` (0 si ya paso, o si deadline==0:
 // "temporizador inactivo"). Todos los temporizadores del juego (dialogos,
@@ -78,6 +81,9 @@ public:
   uint16_t lastMilestone = 0;  // hito de racha ya celebrado
   uint16_t gameHi = 0;     // record del minijuego (del jugador)
   uint16_t strHi = 0;      // record de golpes al saco
+  uint32_t stepsToday = 0;
+  uint32_t totalSteps = 0;
+  uint32_t lastStepDay = 0;
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   void update(uint32_t nowMs);  // llamar en cada loop()
@@ -91,6 +97,7 @@ public:
   }
   void playResult(uint16_t fullScore);  // recompensa del minijuego (entrena VEL)
   uint8_t trainStrength(uint16_t hits);  // saco de entrenamiento (entrena FUE)
+  void addSteps(uint32_t delta);         // Wear OS hardware pedometer progress
 
   // stats de combate: base real de gen 1 x genes + nivel + entrenamiento
   uint16_t atkStat() const;
@@ -192,6 +199,8 @@ private:
   uint8_t bondToday = 0;       // tope diario de subida de vinculo
   uint32_t medalUntil = 0;     // celebracion de medalla en pantalla
   uint32_t milestoneUntil = 0; // celebracion de hito de racha
+  uint16_t stepRemainder = 0;
+  uint16_t speedStepRemainder = 0;
 
   uint32_t today() const { return lastSeenEpoch ? lastSeenEpoch / 86400 : 0; }
   void registerCare();   // primer cuidado del dia: racha + vinculo

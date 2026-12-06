@@ -35,6 +35,9 @@ void Pet::newEgg() {
   careMistakes = 0;
   mistakeCooldown = 0;
   sleeping = false;
+  totalSteps = 0;
+  stepRemainder = 0;
+  speedStepRemainder = 0;
   save();
 }
 
@@ -551,6 +554,66 @@ void Pet::eggTap() {
   else save();
 }
 
+void Pet::addSteps(uint32_t delta) {
+  if (delta == 0 || ceremony != CER_NONE || starterPick) return;
+  if (delta > MAX_STEPS_BATCH) delta = MAX_STEPS_BATCH;
+
+  uint32_t day = today();
+  if (day != 0 && day != lastStepDay) {
+    stepsToday = 0;
+    lastStepDay = day;
+  }
+  stepsToday += delta;
+  totalSteps += delta;
+
+  uint32_t remaining = delta;
+  if (isEgg()) {
+    uint32_t pending = static_cast<uint32_t>(stepRemainder) + remaining;
+    while (isEgg() && pending >= STEPS_PER_REWARD) {
+      pending -= STEPS_PER_REWARD;
+      eggTap();
+    }
+    if (isEgg()) {
+      stepRemainder = static_cast<uint16_t>(pending);
+      save();
+      return;
+    }
+    // Carry only leftover steps past hatching into the newly hatched pet.
+    stepRemainder = 0;
+    remaining = pending;
+  }
+
+  if (sleeping || remaining == 0) {
+    save();
+    return;
+  }
+
+  uint32_t pending = static_cast<uint32_t>(stepRemainder) + remaining;
+  uint32_t rewardTicks = pending / STEPS_PER_REWARD;
+  stepRemainder = static_cast<uint16_t>(pending % STEPS_PER_REWARD);
+  if (rewardTicks > 0) {
+    uint32_t burn = rewardTicks * 2U;
+    weight = burn >= weight ? 0 : static_cast<uint8_t>(weight - burn);
+    uint32_t joyGain = rewardTicks * 2U;
+    joy = clamp100(static_cast<int>(joy) + static_cast<int>(joyGain > 100U ? 100U : joyGain));
+    ageMinutes += rewardTicks * 2U;
+  }
+
+  uint32_t speedPending = static_cast<uint32_t>(speedStepRemainder) + remaining;
+  uint32_t speedTicks = speedPending / STEPS_PER_SPEED_TRAIN;
+  speedStepRemainder = static_cast<uint16_t>(speedPending % STEPS_PER_SPEED_TRAIN);
+  if (speedTicks > 0) {
+    uint32_t nextSpe = static_cast<uint32_t>(trSpe) + speedTicks;
+    trSpe = nextSpe > 100U ? 100 : static_cast<uint8_t>(nextSpe);
+    uint8_t bondGain = speedTicks > 8U ? 8 : static_cast<uint8_t>(speedTicks);
+    addBond(bondGain);
+    registerCare();
+  }
+
+  checkMedals();
+  save();
+}
+
 PetMood Pet::mood() const {
   if (sleeping) return MOOD_SLEEPING;
   if (eating()) return MOOD_EATING;
@@ -596,6 +659,11 @@ void Pet::save() {
   prefs.putUShort("mstone", lastMilestone);
   prefs.putUShort("ghi", gameHi);
   prefs.putUShort("shi", strHi);
+  prefs.putUInt("stpd", stepsToday);
+  prefs.putUInt("stpt", totalSteps);
+  prefs.putUInt("stpday", lastStepDay);
+  prefs.putUShort("stpr", stepRemainder);
+  prefs.putUShort("stps", speedStepRemainder);
   prefs.putString("nick", nick);
 }
 
@@ -648,6 +716,11 @@ void Pet::load() {
   lastMilestone = prefs.getUShort("mstone", 0);
   gameHi = prefs.getUShort("ghi", 0);
   strHi = prefs.getUShort("shi", 0);
+  stepsToday = prefs.getUInt("stpd", 0);
+  totalSteps = prefs.getUInt("stpt", 0);
+  lastStepDay = prefs.getUInt("stpday", 0);
+  stepRemainder = prefs.getUShort("stpr", 0);
+  speedStepRemainder = prefs.getUShort("stps", 0);
   prefs.getString("nick", nick, sizeof(nick));
   // siembra: la mascota actual cuenta como criada (guardados antiguos)
   if (speciesId >= 1) registerSpecies(speciesId);
