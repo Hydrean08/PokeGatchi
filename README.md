@@ -35,21 +35,33 @@ Download the latest `.apk` from the **[Releases](../../releases)** page, then in
 3. On your watch, enable **ADB debugging** and **Wireless debugging**:
    - **Settings → Developer options → ADB debugging** (ON)
    - **Settings → Developer options → Wireless debugging** (ON, make sure watch is on the same Wi-Fi as your phone)
-4. Use a Wear OS sideloading app on your phone (such as **Wear Installer 2** or **Bugjaeger**) to pair with your watch's Wireless debugging IP/port/code and send the APK.
-5. Turn off **Wireless debugging** afterward to save battery.
-
-### Option B: From a PC / Mac / Linux via ADB
-
-1. Install [Android Platform Tools (`adb`)](https://developer.android.com/tools/releases/platform-tools).
-2. Enable **Developer options → ADB debugging → Wireless debugging** on your watch (on the same Wi-Fi network as your computer).
-3. Tap **Pair new device** on the watch, then run:
-   ```bash
-   adb pair <watch-ip>:<pairing-port> <6-digit-code>
-   adb connect <watch-ip>:<wireless-debugging-port>
-   adb install -r PokeGatchi-WearOS-*.apk
-   ```
-   *(Use the port shown on the main **Wireless debugging** screen for `adb connect`, which differs from the pairing port.)*
-4. Turn off **Wireless debugging** on the watch afterward to save battery.
+38. 4. Use a Wear OS sideloading app on your phone (such as **Wear Installer 2** or **Bugjaeger**) to pair with your watch's Wireless debugging IP/port/code and send the APK.
+39.    - *(Optional, recommended)* If using **Bugjaeger**, open its **Shell** tab while still connected and run once so future phone-to-watch updates work without ADB:
+40.      ```bash
+41.      appops set com.pokegatchi.app REQUEST_INSTALL_PACKAGES allow
+42.      ```
+43. 5. Turn off **Wireless debugging** afterward to save battery.
+44.
+45. ### Option B: From a PC / Mac / Linux via ADB
+46.
+47. 1. Install [Android Platform Tools (`adb`)](https://developer.android.com/tools/releases/platform-tools).
+48. 2. Enable **Developer options → ADB debugging → Wireless debugging** on your watch (on the same Wi-Fi network as your computer).
+49. 3. Tap **Pair new device** on the watch, then run:
+50.    ```bash
+51.    adb pair <watch-ip>:<pairing-port> <6-digit-code>
+52.    adb connect <watch-ip>:<wireless-debugging-port>
+53.    adb install -r PokeGatchi-WearOS-*.apk
+54.    adb shell appops set com.pokegatchi.app REQUEST_INSTALL_PACKAGES allow
+55.    ```
+56.    *(Use the port shown on the main **Wireless debugging** screen for `adb connect`, which differs from the pairing port. The `appops` line grants one-time install permission so future releases can be pushed straight from the phone app without turning ADB back on.)*
+57. 4. Turn off **Wireless debugging** on the watch afterward to save battery.
+58.
+59. ### Updating the Watch from Your Phone
+60.
+61. After installing once on both your phone and watch, future releases can be pushed over Wear Data Layer Bluetooth without ADB:
+62. 1. On your phone, open **Settings → App Update → Check**, then tap **Push Latest Update to Watch** (keeps phone and watch nearby for the ~4–5 min Bluetooth transfer).
+63. 2. On your watch, tap the **PokeGatchi update ready** notification (or open PokeGatchi on the watch) to confirm the update prompt.
+64.    - *(Note: If your watch did not get the one-time `appops` command above and hides the "Install unknown apps" setting, run `adb shell appops set com.pokegatchi.app REQUEST_INSTALL_PACKAGES allow` once and retry.)*
 
 ---
 

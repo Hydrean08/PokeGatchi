@@ -1,5 +1,6 @@
 package com.tamapoke.watch;
 
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -20,15 +21,26 @@ public class WatchInstallReceiver extends BroadcastReceiver {
                     : intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                try {
-                    context.startActivity(confirm);
-                    WatchApkInstaller.sendStatus(context, nodeId, "Confirm update prompt on your watch");
-                } catch (Exception e) {
-                    WatchApkInstaller.sendStatus(context, nodeId, "Watch blocked prompt: " + e.getMessage());
+                if (WatchApkInstaller.isForeground()) {
+                    try {
+                        context.startActivity(confirm);
+                        WatchApkInstaller.sendStatus(context, nodeId, "Confirm update prompt on your watch");
+                        return;
+                    } catch (Exception ignored) {
+                    }
                 }
+                WatchApkInstaller.setPendingConfirm(confirm);
+                PendingIntent pi = PendingIntent.getActivity(
+                        context, 4303, confirm, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                boolean posted = WatchApkInstaller.postUpdateNotification(
+                        context, "PokeGatchi update ready", "Tap to confirm install", pi);
+                WatchApkInstaller.sendStatus(context, nodeId, posted
+                        ? "Tap watch notification to confirm update"
+                        : "Open PokeGatchi on watch to confirm update");
             }
             return;
         }
+        WatchApkInstaller.clearPendingState(context);
         File cached = new File(new File(context.getCacheDir(), "updates"), "pokegatchi-watch-update.apk");
         if (cached.exists()) cached.delete();
         if (status == PackageInstaller.STATUS_SUCCESS) {

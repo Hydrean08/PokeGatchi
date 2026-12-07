@@ -25,6 +25,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.Toast;
+import java.io.File;
 
 public class MainActivity extends Activity implements SurfaceHolder.Callback, Choreographer.FrameCallback {
     private static final int CANVAS_SIZE = 466;
@@ -51,6 +52,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
     private boolean running = false;
     private boolean stepsEnabled = false;
     private boolean notifsEnabled = false;
+    private boolean retryUpdateOnReturn = false;
+    private String pendingUpdateNodeId = null;
     private int viewWidth = CANVAS_SIZE;
     private int viewHeight = CANVAS_SIZE;
 
@@ -146,8 +149,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        WatchApkInstaller.setForeground(true);
         hideSystemBars();
         IntentFilter batFilter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -176,10 +186,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
         }
         running = true;
         Choreographer.getInstance().postFrameCallback(this);
+        handlePendingWatchUpdate();
     }
 
     @Override
     protected void onPause() {
+        WatchApkInstaller.setForeground(false);
         running = false;
         Choreographer.getInstance().removeFrameCallback(this);
         if (stepTracker != null) {
@@ -378,6 +390,53 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
         }
         if (surfaceReady && nativeStep(frameBitmap)) {
             drawFrame();
+        }
+    }
+
+    private void handlePendingWatchUpdate() {
+        Intent confirm = WatchApkInstaller.consumePendingConfirm();
+        if (confirm != null) {
+            WatchApkInstaller.cancelUpdateNotification(this);
+            try {
+                startActivity(confirm);
+            } catch (Exception e) {
+                WatchApkInstaller.sendStatus(this, null, "Watch blocked prompt: " + e.getMessage());
+            }
+            return;
+        }
+        if (retryUpdateOnReturn) {
+            retryUpdateOnReturn = false;
+            String replyNode = pendingUpdateNodeId;
+            pendingUpdateNodeId = null;
+            File apk = WatchApkInstaller.getUpdateApkFile(this);
+            if (getPackageManager().canRequestPackageInstalls() && apk.exists() && apk.length() > 100_000L) {
+                Context appCtx = getApplicationContext();
+                new Thread(() -> WatchApkInstaller.installApk(appCtx, apk, replyNode)).start();
+            }
+            return;
+        }
+        Intent current = getIntent();
+        boolean intentPending = current != null && WatchApkInstaller.ACTION_INSTALL_PENDING.equals(
+                current.getStringExtra(WatchApkInstaller.EXTRA_UPDATE_ACTION));
+        String intentNode = intentPending ? current.getStringExtra(WatchApkInstaller.EXTRA_REPLY_NODE) : null;
+        if (intentPending) {
+            current.removeExtra(WatchApkInstaller.EXTRA_UPDATE_ACTION);
+            current.removeExtra(WatchApkInstaller.EXTRA_REPLY_NODE);
+        }
+        String prefNode = WatchApkInstaller.consumePendingInstallNode(this);
+        if (!intentPending && prefNode == null) return;
+
+        String replyNode = intentNode != null ? intentNode : prefNode;
+        File apk = WatchApkInstaller.getUpdateApkFile(this);
+        if (!apk.exists() || apk.length() <= 100_000L) return;
+
+        WatchApkInstaller.cancelUpdateNotification(this);
+        if (getPackageManager().canRequestPackageInstalls()) {
+            Context appCtx = getApplicationContext();
+            new Thread(() -> WatchApkInstaller.installApk(appCtx, apk, replyNode)).start();
+        } else {
+            pendingUpdateNodeId = replyNode;
+            retryUpdateOnReturn = WatchApkInstaller.openUnknownSourcesFromForeground(this, replyNode);
         }
     }
 }
