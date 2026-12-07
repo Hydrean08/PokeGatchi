@@ -1,11 +1,25 @@
-# TamaPoke for Wear OS
+# TamaPoke for Wear OS & Android Phone
 
-Standalone Wear OS port of **[socquique/TamaPoke](https://github.com/socquique/TamaPoke)** — raise, evolve, and train all 151 Gen-1 Pokémon (plus shinies) on a round Wear OS smartwatch.
+Standalone Wear OS & Android Phone port of **[socquique/TamaPoke](https://github.com/socquique/TamaPoke)** — raise, evolve, and battle all 151 Gen-1 Pokémon (plus shinies) on your Wear OS smartwatch or Android phone.
 
-Runs the original C++17 game engine, `466×466` pixel-art UI, all 151 + shiny animated sprites from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab), 9 languages, and 16 kHz square-wave sound synth natively via Android NDK.
+Runs the original C++17 game engine, all 151 + shiny animated sprites from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab), 9 languages, Gen-1 type-matchup battles, and 16 kHz square-wave sound synth natively via Android NDK.
 
-- **Tested on:** Samsung Galaxy Watch 7 (44mm, Wear OS 6 / Android 16)
-- **Compatibility:** Wear OS 3.0+ (`minSdk 30`), round displays, `armeabi-v7a` / `arm64-v8a` / `x86_64`
+- **Wear OS (`:app`):** Tested on Samsung Galaxy Watch 7 (44mm, Wear OS 6 / Android 16) · Wear OS 3.0+ (`minSdk 30`)
+- **Android Phone (`:mobile`):** Full portrait Jetpack Compose UI + Home Screen Widget · Android 8.0+ (`minSdk 26`, shares `com.tamapoke.watch` ID for upcoming Wear Data Layer sync)
+
+---
+
+## Install on Android Phone
+
+1. Download **`TamaPoke-Phone-*.apk`** from the **[Releases](../../releases)** page onto your Android phone.
+2. Tap the APK to install (allow **Install unknown apps** if prompted), or via ADB: `adb install -r TamaPoke-Phone-*.apk`.
+3. **Home Screen Widget:** Long-press your phone home screen → **Widgets** → **TamaPoke Partner** to display your Pokémon's sprite, level, status bar, and daily steps.
+
+### Phone App Features
+- **Home:** Real-time day/night & biome habitat, tap-to-pet / hatch eggs, Hunger/Joy/Energy/Hygiene meters, Feed (3 berries + candy), Play (Quick Play, Ball Tap minigame, 10s Punching Bag strength trainer), Sleep, Clean, Medals, and Rename.
+- **Battle:** Full Gen-1 type-matchup arena (`0×`/`0.5×`/`1×`/`2×`/`4×`, `1.5×` STAB, live type hints, Boss challengers every 5-win streak).
+- **Pokédex:** Filterable 151-Pokémon grid with cached pixel-art thumbnails, silhouettes, detail stats, and shiny toggle.
+- **Settings:** Hardware Step Counter toggle, scheduled Care/Evolution Alerts toggle, 3-level Sound synth, 9 languages, and matching `com.tamapoke.watch` package ID ready for Phase 2 Watch Sync.
 
 ---
 
@@ -101,8 +115,9 @@ Both features are **off by default** and can be toggled independently in **Setti
 Requires JDK 17 and Android SDK (`platforms;android-35`, `ndk;27.1.12297006`, `cmake;3.22.1`):
 
 ```bash
-./gradlew assembleDebug
-# APK at app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleDebug :mobile:assembleDebug
+# Watch APK: app/build/outputs/apk/debug/app-debug.apk
+# Phone APK: mobile/build/outputs/apk/debug/mobile-debug.apk
 ```
 
 Host shim tests (runs on Linux/macOS with `g++`):

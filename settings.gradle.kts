@@ -23,3 +23,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "TamaPokeWatch"
 include(":app")
+include(":mobile")

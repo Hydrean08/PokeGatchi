@@ -2,6 +2,8 @@
 build/
 app/build/
 app/.cxx/
+mobile/build/
+mobile/.cxx/
 local.properties
 *.apk
 *.aab

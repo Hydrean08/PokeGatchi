@@ -1,0 +1,212 @@
+package com.tamapoke.mobile.engine
+
+import android.content.Context
+import android.content.res.AssetManager
+import android.graphics.Bitmap
+import com.tamapoke.mobile.platform.AudioSynthPlayer
+
+object TamaPokeEngine {
+    const val ACT_IDLE = 0
+    const val ACT_WALKL = 1
+    const val ACT_WALKR = 2
+    const val ACT_SLEEP = 3
+    const val ACT_EAT = 4
+    const val ACT_HURT = 5
+    const val ACT_ATTACK = 6
+
+    const val ACTION_TACKLE = 0
+    const val ACTION_SPECIAL = 1
+    const val ACTION_GUARD = 2
+
+    val LANG_LABELS = listOf("ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO", "NL")
+    val MEDAL_LABELS = listOf("Lv.10", "Lv.25", "Lv.50", "Fav Berry", "7d Streak", "Max Bond", "Final Form", "Fit")
+
+    private val audioPlayer = AudioSynthPlayer()
+    private var initialized = false
+
+    init {
+        System.loadLibrary("tamapoke_mobile")
+    }
+
+    @Synchronized
+    fun init(context: Context) {
+        if (initialized) return
+        nativeInit(context.assets, context.filesDir.absolutePath)
+        initialized = true
+    }
+
+    fun releaseAudio() = audioPlayer.release()
+
+    @Suppress("unused") // Called from JNI
+    fun playPcmAudio(samples: ShortArray) {
+        audioPlayer.play(samples)
+    }
+
+    fun pause() = nativePause()
+    fun resume() = nativeResume()
+    fun tick() = nativeTick()
+
+    fun chooseStarter(dex: Int) = nativeChooseStarter(dex)
+    fun eggTap() = nativeEggTap()
+    fun feedBerry(color: Int) = nativeFeedBerry(color)
+    fun feedCandy() = nativeFeedCandy()
+    fun playQuick() = nativePlayQuick()
+    fun playBallResult(score: Int) = nativePlayBallResult(score)
+    fun trainStrength(hits: Int): Int = nativeTrainStrength(hits)
+    fun toggleSleep() = nativeToggleSleep()
+    fun clean() = nativeClean()
+    fun caress() = nativeCaress()
+    fun rename(nick: String) = nativeRename(nick)
+    fun evolve() = nativeEvolve()
+    fun declineEvolve() = nativeDeclineEvolve()
+    fun farewell() = nativeFarewell()
+    fun declineFarewell() = nativeDeclineFarewell()
+    fun releasePet() = nativeRelease()
+    fun runaway() = nativeRunaway()
+
+    fun setOptions(stepsOn: Boolean, notifsOn: Boolean) = nativeSetOptions(stepsOn, notifsOn)
+    fun getOptions(): Pair<Boolean, Boolean> {
+        val arr = nativeGetOptions()
+        return if (arr != null && arr.size >= 2) (arr[0] to arr[1]) else (false to false)
+    }
+    fun addSteps(delta: Int) = nativeAddSteps(delta)
+    fun setAudio(enabled: Boolean, volume: Int) = nativeSetAudio(enabled, volume)
+    fun setLang(langIndex: Int) = nativeSetLang(langIndex)
+    fun getNotifSchedule(): IntArray = nativeGetNotifSchedule() ?: IntArray(6)
+
+    fun startBattle(): Boolean = nativeStartBattle()
+    fun battleAction(action: Int) = nativeBattleAction(action)
+    fun closeBattle() = nativeCloseBattle()
+    fun speciesName(dex: Int): String = nativeGetSpeciesName(dex)
+
+    fun readPetSnapshot(): PetSnapshot {
+        val a = nativeGetPetState() ?: return PetSnapshot()
+        if (a.size < 44) return PetSnapshot()
+        val f = a[43]
+        return PetSnapshot(
+            speciesId = a[0], level = a[1], fullness = a[2], joy = a[3], energy = a[4],
+            hygiene = a[5], poops = a[6], weight = a[7], bond = a[8], streak = a[9],
+            bestStreak = a[10], ageMinutes = a[11], careMistakes = a[12], atkStat = a[13],
+            defStat = a[14], speStat = a[15], trAtk = a[16], trDef = a[17], trSpe = a[18],
+            medalsMask = a[19], totalMedals = a[20], registeredCount = a[21], gameHi = a[22],
+            strHi = a[23], battleWins = a[24], battleStreak = a[25], battleBestStreak = a[26],
+            stepsToday = a[27], eggCracks = a[28], eggRarity = a[29], ceremony = a[30],
+            awaitingStarter = a[31] != 0, isEgg = a[32] != 0, sleeping = a[33] != 0,
+            shiny = a[34] != 0, eating = a[35] != 0, showHeart = a[36] != 0,
+            evolving = a[37] != 0, canEvolve = a[38] != 0, canFarewell = a[39] != 0,
+            canRunaway = a[40] != 0, favBerry = a[41], biome = a[42],
+            audioEnabled = (f and 1) != 0,
+            audioVolume = (f ushr 1) and 3,
+            langIndex = (f ushr 3) and 15,
+            stepsEnabled = (f and (1 shl 7)) != 0,
+            notifsEnabled = (f and (1 shl 8)) != 0,
+            showMedalBanner = (f and (1 shl 9)) != 0,
+            showMilestoneBanner = (f and (1 shl 10)) != 0,
+            name = nativeGetPetName(),
+            statusText = nativeGetStatusText(),
+            newMedalName = nativeGetNewMedalName(),
+        )
+    }
+
+    fun readBattleSnapshot(): BattleSnapshot {
+        val a = nativeGetBattleState() ?: return BattleSnapshot()
+        if (a.size < 23) return BattleSnapshot()
+        return BattleSnapshot(
+            phase = a[0], isBoss = a[1] != 0, playerSpeciesId = a[2], playerLevel = a[3],
+            playerHp = a[4], playerMaxHp = a[5], playerType1 = a[6], playerType2 = a[7],
+            playerCharges = a[8], playerShiny = a[9] != 0, foeSpeciesId = a[10],
+            foeLevel = a[11], foeHp = a[12], foeMaxHp = a[13], foeType1 = a[14],
+            foeType2 = a[15], foeCharges = a[16], foeShiny = a[17] != 0,
+            playerAnimAtk = a[18] != 0, playerAnimHurt = a[19] != 0,
+            foeAnimAtk = a[20] != 0, foeAnimHurt = a[21] != 0,
+            specialEffX4 = a[22],
+            foeName = if (a[10] in 1..151) nativeGetSpeciesName(a[10]) else "",
+            logLine = nativeGetBattleLog(),
+        )
+    }
+
+    fun readDexSummary(): List<DexSummaryEntry> {
+        val raw = nativeGetDexSummary() ?: return emptyList()
+        return List(minOf(151, raw.size)) { i ->
+            val dex = i + 1
+            val f = raw[i]
+            DexSummaryEntry(
+                dex = dex,
+                name = nativeGetSpeciesName(dex),
+                caught = (f and 1) != 0,
+                shinyCaught = (f and 2) != 0,
+                type1 = (f ushr 4) and 15,
+                type2 = (f ushr 8) and 15,
+            )
+        }
+    }
+
+    fun readDexDetail(dex: Int): DexDetailEntry? {
+        val a = nativeGetDexDetail(dex) ?: return null
+        if (a.size < 12) return null
+        return DexDetailEntry(
+            dex = a[0], name = nativeGetSpeciesName(a[0]), caught = a[1] != 0,
+            shinyCaught = a[2] != 0, type1 = a[3], type2 = a[4], hp = a[5],
+            atk = a[6], def = a[7], spe = a[8], evolvesTo = a[9],
+            evolvesToName = if (a[9] in 1..151) nativeGetSpeciesName(a[9]) else "",
+            evolveLevel = a[10], rarity = a[11],
+        )
+    }
+
+    fun renderActiveBitmap(actId: Int, timeMs: Int, size: Int = 96): Bitmap? =
+        pixelsToBitmap(nativeRenderActiveSprite(actId, timeMs, size), size)
+
+    fun renderFoeBitmap(actId: Int, timeMs: Int, size: Int = 96): Bitmap? =
+        pixelsToBitmap(nativeRenderFoeSprite(actId, timeMs, size), size)
+
+    fun renderDexBitmap(dex: Int, shiny: Boolean, silhouette: Boolean, size: Int = 64): Bitmap? =
+        pixelsToBitmap(nativeRenderDexSprite(dex, shiny, silhouette, size), size)
+
+    private fun pixelsToBitmap(pixels: IntArray?, size: Int): Bitmap? {
+        if (pixels == null || pixels.size < size * size) return null
+        return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+    }
+
+    private external fun nativeInit(assetManager: AssetManager, filesDir: String)
+    private external fun nativePause()
+    private external fun nativeResume()
+    private external fun nativeTick()
+    private external fun nativeChooseStarter(dex: Int)
+    private external fun nativeEggTap()
+    private external fun nativeFeedBerry(color: Int)
+    private external fun nativeFeedCandy()
+    private external fun nativePlayQuick()
+    private external fun nativePlayBallResult(score: Int)
+    private external fun nativeTrainStrength(hits: Int): Int
+    private external fun nativeToggleSleep()
+    private external fun nativeClean()
+    private external fun nativeCaress()
+    private external fun nativeRename(nick: String)
+    private external fun nativeEvolve()
+    private external fun nativeDeclineEvolve()
+    private external fun nativeFarewell()
+    private external fun nativeDeclineFarewell()
+    private external fun nativeRelease()
+    private external fun nativeRunaway()
+    private external fun nativeSetOptions(stepsOn: Boolean, notifsOn: Boolean)
+    private external fun nativeGetOptions(): BooleanArray?
+    private external fun nativeAddSteps(delta: Int)
+    private external fun nativeSetAudio(enabled: Boolean, volume: Int)
+    private external fun nativeSetLang(lang: Int)
+    private external fun nativeGetNotifSchedule(): IntArray?
+    private external fun nativeStartBattle(): Boolean
+    private external fun nativeBattleAction(act: Int)
+    private external fun nativeCloseBattle()
+    private external fun nativeGetPetState(): IntArray?
+    private external fun nativeGetBattleState(): IntArray?
+    private external fun nativeGetDexSummary(): IntArray?
+    private external fun nativeGetDexDetail(dex: Int): IntArray?
+    private external fun nativeGetPetName(): String
+    private external fun nativeGetSpeciesName(dex: Int): String
+    private external fun nativeGetStatusText(): String
+    private external fun nativeGetBattleLog(): String
+    private external fun nativeGetNewMedalName(): String
+    private external fun nativeRenderActiveSprite(actId: Int, timeMs: Int, size: Int): IntArray?
+    private external fun nativeRenderFoeSprite(actId: Int, timeMs: Int, size: Int): IntArray?
+    private external fun nativeRenderDexSprite(dex: Int, shiny: Boolean, silhouette: Boolean, size: Int): IntArray?
+}

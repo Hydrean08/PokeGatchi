@@ -1,0 +1,49 @@
+#pragma once
+
+#include <cstdint>
+
+void mobileInit(const char *saveDir);
+void mobilePause();
+void mobileResume();
+void mobileTick();
+
+void mobileChooseStarter(int16_t dex);
+void mobileEggTap();
+void mobileFeedBerry(uint8_t color);
+void mobileFeedCandy();
+void mobilePlayQuick();
+void mobilePlayBallResult(uint16_t score);
+uint8_t mobileTrainStrength(uint16_t hits);
+void mobileToggleSleep();
+void mobileClean();
+void mobileCaress();
+void mobileRename(const char *nick);
+void mobileEvolve();
+void mobileDeclineEvolve();
+void mobileFarewell();
+void mobileDeclineFarewell();
+void mobileRelease();
+void mobileRunaway();
+
+void mobileSetOptions(bool stepsEnabled, bool notifsEnabled);
+bool mobileStepsEnabled();
+bool mobileNotifsEnabled();
+void mobileAddSteps(uint32_t delta);
+void mobileSetAudio(bool enabled, uint8_t volume);
+void mobileSetLang(uint8_t lang);
+void mobileGetNotifSchedule(int32_t out[6]);
+
+bool mobileStartBattle();
+void mobileBattleAction(int act);
+void mobileCloseBattle();
+
+void mobileFillPetState(int32_t out[44]);
+void mobileFillBattleState(int32_t out[23]);
+void mobileFillDexSummary(int32_t out[151]);
+void mobileFillDexDetail(int16_t dex, int32_t out[12]);
+
+const char *mobilePetDisplayName();
+const char *mobileSpeciesDisplayName(int16_t dex);
+const char *mobileStatusText();
+const char *mobileBattleLog();
+const char *mobileNewMedalName();
