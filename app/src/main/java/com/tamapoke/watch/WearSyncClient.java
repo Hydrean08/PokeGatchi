@@ -13,8 +13,8 @@ import com.google.android.gms.wearable.PutDataMapRequest;
 import com.google.android.gms.wearable.Wearable;
 
 public final class WearSyncClient {
-    public static final String SYNC_PATH = "/tamapoke/save";
-    public static final String ACTION_SAVE_SYNCED = "com.tamapoke.watch.ACTION_SAVE_SYNCED";
+    public static final String SYNC_PATH = "/pokegatchi/save";
+    public static final String ACTION_SAVE_SYNCED = "com.pokegatchi.app.ACTION_SAVE_SYNCED";
     public static final String SOURCE_WATCH = "watch";
 
     private static final String PREFS_NAME = "tamapoke_wear_sync";

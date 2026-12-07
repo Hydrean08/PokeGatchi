@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TamaPoke</string>
-    <string name="complication_label">TamaPoke Partner</string>
-    <string name="complication_sprite_label">TamaPoke Sprite</string>
+    <string name="app_name">PokeGatchi</string>
+    <string name="complication_label">PokeGatchi Partner</string>
+    <string name="complication_sprite_label">PokeGatchi Sprite</string>
 </resources>

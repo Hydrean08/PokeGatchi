@@ -75,7 +75,7 @@ data class PetSnapshot(
     val notifsEnabled: Boolean = false,
     val showMedalBanner: Boolean = false,
     val showMilestoneBanner: Boolean = false,
-    val name: String = "TamaPoke",
+    val name: String = "PokeGatchi",
     val statusText: String = "",
     val newMedalName: String = "",
 )

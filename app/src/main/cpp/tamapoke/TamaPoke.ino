@@ -466,7 +466,7 @@ void setup() {
   // monitor serie abierto en el host (el bufer TX del USB CDC se llena
   // y nadie lo vacia) -> con timeout 0 los mensajes se descartan
   Serial.setTxTimeoutMs(0);
-  Serial.printf("TamaPoke fw v%s (%s)\n", FW_VERSION, BOARD_NAME);
+  Serial.printf("PokeGatchi fw v%s (%s)\n", FW_VERSION, BOARD_NAME);
   loadLang();  // idioma guardado (ES por defecto)
   Wire.begin(IIC_SDA, IIC_SCL);
   // CST9217 (tactil), AXP2101 (PMU) y PCF85063 (RTC) comparten este bus I2C.
@@ -2356,7 +2356,7 @@ void renderClock() {
 
   // version del firmware (discreta, abajo del todo)
   char ver[24];
-  snprintf(ver, sizeof(ver), "TamaPoke v%s", FW_VERSION);
+  snprintf(ver, sizeof(ver), "PokeGatchi v%s", FW_VERSION);
   setSize(1);
   setCur(centerX(ver, 1), CLOCK_VER_Y);
   printT(ver);

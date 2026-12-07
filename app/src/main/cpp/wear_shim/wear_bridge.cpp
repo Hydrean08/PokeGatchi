@@ -189,7 +189,7 @@ void wearCoreGetNotifSnapshot(WearNotifSnapshot *out) {
     const char *nm = pet.nick[0] ? pet.nick : dexName(pet.speciesId);
     std::strncpy(out->petName, nm, sizeof(out->petName) - 1);
   } else {
-    std::strncpy(out->petName, "TamaPoke", sizeof(out->petName) - 1);
+    std::strncpy(out->petName, "PokeGatchi", sizeof(out->petName) - 1);
   }
 
   if (pet.isEgg() && !pet.awaitingStarter() && pet.ceremony == CER_NONE && pet.ageMinutes < 3) {
@@ -262,7 +262,7 @@ void wearCoreGetComplicationSnapshot(WearComplicationSnapshot *out) {
     const char *nm = pet.nick[0] ? pet.nick : dexName(pet.speciesId);
     std::strncpy(out->petName, nm, sizeof(out->petName) - 1);
   } else {
-    std::strncpy(out->petName, "TamaPoke", sizeof(out->petName) - 1);
+    std::strncpy(out->petName, "PokeGatchi", sizeof(out->petName) - 1);
   }
   out->flags = flags;
 }

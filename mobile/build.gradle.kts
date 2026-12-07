@@ -10,11 +10,11 @@ android {
     ndkVersion = "27.1.12297006"
 
     defaultConfig {
-        applicationId = "com.tamapoke.watch"
+        applicationId = "com.pokegatchi.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.21-phone2"
+        versionCode = 7
+        versionName = "1.21-phone3"
 
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")

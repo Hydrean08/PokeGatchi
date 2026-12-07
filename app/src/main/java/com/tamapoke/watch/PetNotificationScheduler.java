@@ -9,8 +9,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 
 public final class PetNotificationScheduler {
-    public static final String CHANNEL_ID = "tamapoke_pet_alerts";
-    public static final String ACTION_PET_ALERT = "com.tamapoke.watch.ACTION_PET_ALERT";
+    public static final String CHANNEL_ID = "pokegatchi_pet_alerts";
+    public static final String ACTION_PET_ALERT = "com.pokegatchi.app.ACTION_PET_ALERT";
     public static final String EXTRA_ALERT_TYPE = "alert_type";
     public static final String EXTRA_PET_NAME = "pet_name";
 
@@ -38,7 +38,7 @@ public final class PetNotificationScheduler {
         if (nm == null) return;
         if (nm.getNotificationChannel(CHANNEL_ID) != null) return;
         NotificationChannel ch = new NotificationChannel(
-                CHANNEL_ID, "TamaPoke Alerts", NotificationManager.IMPORTANCE_DEFAULT);
+                CHANNEL_ID, "PokeGatchi Alerts", NotificationManager.IMPORTANCE_DEFAULT);
         ch.setDescription("Care, evolution, rest, and egg hatch alerts");
         nm.createNotificationChannel(ch);
     }
@@ -75,7 +75,7 @@ public final class PetNotificationScheduler {
         ensureChannel(context);
         cancelAll(context, false);
 
-        String safeName = (petName != null && !petName.isEmpty()) ? petName : "TamaPoke";
+        String safeName = (petName != null && !petName.isEmpty()) ? petName : "PokeGatchi";
         long nowMs = System.currentTimeMillis();
         SharedPreferences.Editor ed = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit();
         ed.putBoolean(KEY_ENABLED, true);
@@ -95,7 +95,7 @@ public final class PetNotificationScheduler {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         if (!prefs.getBoolean(KEY_ENABLED, false)) return;
         ensureChannel(context);
-        String petName = prefs.getString(KEY_PET_NAME, "TamaPoke");
+        String petName = prefs.getString(KEY_PET_NAME, "PokeGatchi");
         long nowMs = System.currentTimeMillis();
         for (int type : ALL_TYPES) {
             long triggerAt = prefs.getLong(KEY_TRIGGER_PREFIX + type, 0L);

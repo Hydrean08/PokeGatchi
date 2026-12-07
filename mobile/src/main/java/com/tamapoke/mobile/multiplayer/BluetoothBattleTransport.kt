@@ -42,7 +42,7 @@ class BluetoothBattleTransport(context: Context) : BattleTransport {
         }
         ioExec.execute {
             try {
-                val ss = adapter.listenUsingRfcommWithServiceRecord("TamaPokeLink", SERVICE_UUID)
+                val ss = adapter.listenUsingRfcommWithServiceRecord("PokeGatchiLink", SERVICE_UUID)
                 serverSock = ss
                 onReady("Waiting for paired phone over Bluetooth…")
                 val sock = ss.accept()

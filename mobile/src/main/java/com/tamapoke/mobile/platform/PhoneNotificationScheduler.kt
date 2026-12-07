@@ -8,8 +8,8 @@ import android.content.Context
 import android.content.Intent
 
 object PhoneNotificationScheduler {
-    const val CHANNEL_ID = "tamapoke_phone_alerts"
-    const val ACTION_PET_ALERT = "com.tamapoke.mobile.ACTION_PET_ALERT"
+    const val CHANNEL_ID = "pokegatchi_phone_alerts"
+    const val ACTION_PET_ALERT = "com.pokegatchi.app.ACTION_PET_ALERT"
     const val EXTRA_ALERT_TYPE = "alert_type"
     const val EXTRA_PET_NAME = "pet_name"
 
@@ -29,7 +29,7 @@ object PhoneNotificationScheduler {
     fun ensureChannel(context: Context) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (nm.getNotificationChannel(CHANNEL_ID) != null) return
-        val ch = NotificationChannel(CHANNEL_ID, "TamaPoke Alerts", NotificationManager.IMPORTANCE_DEFAULT)
+        val ch = NotificationChannel(CHANNEL_ID, "PokeGatchi Alerts", NotificationManager.IMPORTANCE_DEFAULT)
         ch.description = "Care, evolution, rest, and egg hatch alerts"
         nm.createNotificationChannel(ch)
     }
@@ -62,7 +62,7 @@ object PhoneNotificationScheduler {
         ensureChannel(context)
         cancelAll(context, false)
 
-        val safeName = petName.ifEmpty { "TamaPoke" }
+        val safeName = petName.ifEmpty { "PokeGatchi" }
         val nowMs = System.currentTimeMillis()
         val ed = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
         ed.putBoolean(KEY_ENABLED, true)
@@ -82,7 +82,7 @@ object PhoneNotificationScheduler {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (!prefs.getBoolean(KEY_ENABLED, false)) return
         ensureChannel(context)
-        val petName = prefs.getString(KEY_PET_NAME, "TamaPoke") ?: "TamaPoke"
+        val petName = prefs.getString(KEY_PET_NAME, "PokeGatchi") ?: "PokeGatchi"
         val nowMs = System.currentTimeMillis()
         for (type in ALL_TYPES) {
             val triggerAt = prefs.getLong(KEY_TRIGGER_PREFIX + type, 0L)

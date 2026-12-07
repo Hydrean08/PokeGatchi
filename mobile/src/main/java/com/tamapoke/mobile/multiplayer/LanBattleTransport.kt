@@ -187,7 +187,7 @@ class LanBattleTransport(context: Context) : BattleTransport {
     }
 
     companion object {
-        const val SERVICE_TYPE = "_tamapoke._tcp."
+        const val SERVICE_TYPE = "_pokegatchi._tcp."
         private const val CONNECT_TIMEOUT_MS = 15000
     }
 }

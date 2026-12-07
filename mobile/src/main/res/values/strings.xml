@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TamaPoke</string>
-    <string name="widget_label">TamaPoke Partner</string>
+    <string name="app_name">PokeGatchi</string>
+    <string name="widget_label">PokeGatchi Partner</string>
 </resources>

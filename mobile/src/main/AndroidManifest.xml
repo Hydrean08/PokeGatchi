@@ -62,7 +62,7 @@
                 <data
                     android:scheme="wear"
                     android:host="*"
-                    android:pathPrefix="/tamapoke/save" />
+                    android:pathPrefix="/pokegatchi/save" />
             </intent-filter>
         </service>
     </application>

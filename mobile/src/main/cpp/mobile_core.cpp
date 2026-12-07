@@ -423,7 +423,7 @@ void mobileFillDexDetail(int16_t dex, int32_t out[12]) {
 const char *mobilePetDisplayName() {
   if (gPet.nick[0]) return gPet.nick;
   if (gPet.speciesId >= 1 && gPet.speciesId <= DEX_COUNT) return dexName(gPet.speciesId);
-  return "TamaPoke";
+  return "PokeGatchi";
 }
 
 const char *mobileSpeciesDisplayName(int16_t dex) {

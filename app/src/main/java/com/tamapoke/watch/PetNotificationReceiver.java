@@ -32,7 +32,7 @@ public class PetNotificationReceiver extends BroadcastReceiver {
 
         int type = intent.getIntExtra(PetNotificationScheduler.EXTRA_ALERT_TYPE, -1);
         String name = intent.getStringExtra(PetNotificationScheduler.EXTRA_PET_NAME);
-        if (name == null || name.isEmpty()) name = "TamaPoke";
+        if (name == null || name.isEmpty()) name = "PokeGatchi";
 
         String title;
         String body;
@@ -47,15 +47,15 @@ public class PetNotificationReceiver extends BroadcastReceiver {
                 break;
             case PetNotificationScheduler.TYPE_EVOLVE:
                 title = name + " is ready to evolve!";
-                body = "Open TamaPoke to witness it.";
+                body = "Open PokeGatchi to witness it.";
                 break;
             case PetNotificationScheduler.TYPE_FAREWELL:
                 title = name + " is ready for farewell";
-                body = "Open TamaPoke to say goodbye or stay together.";
+                body = "Open PokeGatchi to say goodbye or stay together.";
                 break;
             case PetNotificationScheduler.TYPE_HATCH:
                 title = "Your egg is ready to hatch!";
-                body = "Open TamaPoke to meet your new partner.";
+                body = "Open PokeGatchi to meet your new partner.";
                 break;
             default:
                 return;

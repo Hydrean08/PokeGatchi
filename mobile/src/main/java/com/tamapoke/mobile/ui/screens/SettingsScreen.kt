@@ -121,7 +121,7 @@ fun SettingsScreen(
                         Text("Check Watch")
                     }
                 }
-                Text("Home Screen Widget: long-press home screen → Widgets → TamaPoke Partner.", fontSize = 12.sp, color = TamaColors.InkMuted)
+                Text("Home Screen Widget: long-press home screen → Widgets → PokeGatchi Partner.", fontSize = 12.sp, color = TamaColors.InkMuted)
             }
         }
     }

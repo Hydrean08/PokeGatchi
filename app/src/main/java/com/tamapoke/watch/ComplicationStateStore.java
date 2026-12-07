@@ -81,7 +81,7 @@ public final class ComplicationStateStore {
 
     public static void saveSnapshot(Context context, int[] snap, String petName) {
         if (snap == null || snap.length < 11) return;
-        String safeName = (petName != null && !petName.isEmpty()) ? petName : "TamaPoke";
+        String safeName = (petName != null && !petName.isEmpty()) ? petName : "PokeGatchi";
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
                 .putBoolean("valid", true)
                 .putLong("saved_ms", System.currentTimeMillis())
@@ -129,10 +129,10 @@ public final class ComplicationStateStore {
     public static State loadProjectedState(Context context) {
         SharedPreferences p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         if (!p.getBoolean("valid", false)) {
-            return new State(false, "TamaPoke", 1, 80, 80, 80, 100, 0, 0,
+            return new State(false, "PokeGatchi", 1, 80, 80, 80, 100, 0, 0,
                     false, false, true, false, false, false, false);
         }
-        String name = p.getString("name", "TamaPoke");
+        String name = p.getString("name", "PokeGatchi");
         int fullness = p.getInt("fullness", 80);
         int joy = p.getInt("joy", 80);
         int energy = p.getInt("energy", 80);

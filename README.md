@@ -1,6 +1,6 @@
-# TamaPoke for Wear OS & Android Phone
+# PokeGatchi for Wear OS & Android Phone
 
-Standalone Wear OS & Android Phone port of **[socquique/TamaPoke](https://github.com/socquique/TamaPoke)** — raise, evolve, and battle all 151 Gen-1 Pokémon (plus shinies) on your Wear OS smartwatch or Android phone.
+Standalone Wear OS & Android Phone virtual-pet companion based on **[socquique/TamaPoke](https://github.com/socquique/TamaPoke)** — raise, evolve, and battle all 151 Gen-1 Pokémon (plus shinies) on your Wear OS smartwatch or Android phone.
 
 Runs the original C++17 game engine, all 151 + shiny animated sprites from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab), 9 languages, Gen-1 type-matchup battles, and 16 kHz square-wave sound synth natively via Android NDK.
 
@@ -11,9 +11,9 @@ Runs the original C++17 game engine, all 151 + shiny animated sprites from [PMD 
 
 ## Install on Android Phone
 
-1. Download **`TamaPoke-Phone-*.apk`** from the **[Releases](../../releases)** page onto your Android phone.
-2. Tap the APK to install (allow **Install unknown apps** if prompted), or via ADB: `adb install -r TamaPoke-Phone-*.apk`.
-3. **Home Screen Widget:** Long-press your phone home screen → **Widgets** → **TamaPoke Partner** to display your Pokémon's sprite, level, status bar, and daily steps.
+1. Download **`PokeGatchi-Phone-*.apk`** from the **[Releases](../../releases)** page onto your Android phone.
+2. Tap the APK to install (allow **Install unknown apps** if prompted), or via ADB: `adb install -r PokeGatchi-Phone-*.apk`.
+3. **Home Screen Widget:** Long-press your phone home screen → **Widgets** → **PokeGatchi Partner** to display your Pokémon's sprite, level, status bar, and daily steps.
 
 ### Phone App Features
 - **Home:** Real-time day/night & biome habitat, tap-to-pet / hatch eggs, Hunger/Joy/Energy/Hygiene meters, Feed (3 berries + candy), Play (Quick Play, Ball Tap minigame, 10s Punching Bag strength trainer), Sleep, Clean, Medals, and Rename.
@@ -29,7 +29,7 @@ Download the latest `.apk` from the **[Releases](../../releases)** page, then in
 
 ### Option A: From Your Android Phone (Easiest)
 
-1. Download the APK (`TamaPoke-WearOS-*.apk`) onto your phone.
+1. Download the APK (`PokeGatchi-WearOS-*.apk`) onto your phone.
 2. On your watch, enable **Developer options**:
    - **Settings → About watch → Software information** → tap **Software version** 7 times until Developer mode turns on.
 3. On your watch, enable **ADB debugging** and **Wireless debugging**:
@@ -46,7 +46,7 @@ Download the latest `.apk` from the **[Releases](../../releases)** page, then in
    ```bash
    adb pair <watch-ip>:<pairing-port> <6-digit-code>
    adb connect <watch-ip>:<wireless-debugging-port>
-   adb install -r TamaPoke-WearOS-*.apk
+   adb install -r PokeGatchi-WearOS-*.apk
    ```
    *(Use the port shown on the main **Wireless debugging** screen for `adb connect`, which differs from the pairing port.)*
 4. Turn off **Wireless debugging** on the watch afterward to save battery.
@@ -65,7 +65,7 @@ Download the latest `.apk` from the **[Releases](../../releases)** page, then in
 | **Watch Back button** | Close active overlay/minigame/gallery, or save & exit from main screen |
 | **Touch / rotary bezel** | Flip pages in Pokédex gallery and Stat Card |
 
-> **Battery & offline progress:** Closing the app or letting the watch screen sleep pauses active decay and saves your timestamp. When you reopen TamaPoke, `syncClock()` catches up age, energy recovery during sleep, and gentle offline decay (up to 2 weeks, floored so your Pokémon won't run away while the app is closed).
+> **Battery & offline progress:** Closing the app or letting the watch screen sleep pauses active decay and saves your timestamp. When you reopen PokeGatchi, `syncClock()` catches up age, energy recovery during sleep, and gentle offline decay (up to 2 weeks, floored so your Pokémon won't run away while the app is closed).
 
 ---
 
@@ -74,7 +74,7 @@ Download the latest `.apk` from the **[Releases](../../releases)** page, then in
 Both features are **off by default** and can be toggled independently in **Settings** (swipe down from the main screen → tap **STEPS** or **ALERTS**). Turning a toggle on prompts for its Wear OS permission (`Physical activity` for Steps, `Notifications` for Alerts). Turning it off immediately stops tracking or cancels scheduled alerts.
 
 ### Step Counter
-- **How it works:** Reads the watch's hardware step counter (`Sensor.TYPE_STEP_COUNTER`) whenever you open TamaPoke and while the app is on screen, then unregisters when you leave — **no background sensor drain**. Steps walked while the app is closed are applied automatically the next time you open it (reboot-safe, and leftover partial steps carry over between opens).
+- **How it works:** Reads the watch's hardware step counter (`Sensor.TYPE_STEP_COUNTER`) whenever you open PokeGatchi and while the app is on screen, then unregisters when you leave — **no background sensor drain**. Steps walked while the app is closed are applied automatically the next time you open it (reboot-safe, and leftover partial steps carry over between opens).
 - **How steps affect your Pokémon:**
   - **Eggs:** Every **100 steps** cracks the egg (**300 steps** hatches it; any leftover steps carry over to the hatched Pokémon).
   - **Every 100 steps (awake):** Burns **−2 Weight**, adds **+2 Joy**, and grants **+2 minutes of bonus XP/age** (3,000 steps = +1 bonus level).
@@ -83,7 +83,7 @@ Both features are **off by default** and can be toggled independently in **Setti
   - **Where to see them:** Today's step count is displayed on **Stat Card → Page 4 (Progress)**.
 
 ### Notifications (Alerts)
-- **How it works:** Instead of running a battery-draining background service, TamaPoke calculates upcoming milestones from your Pokémon's saved state when you close or minimize the app and schedules lightweight local watch notifications via `AlarmManager` (`setAndAllowWhileIdle`). Pending alerts automatically survive a watch reboot and are cleared as soon as you reopen the app.
+- **How it works:** Instead of running a battery-draining background service, PokeGatchi calculates upcoming milestones from your Pokémon's saved state when you close or minimize the app and schedules lightweight local watch notifications via `AlarmManager` (`setAndAllowWhileIdle`). Pending alerts automatically survive a watch reboot and are cleared as soon as you reopen the app.
 - **What triggers a notification:**
   - **Needs care:** When Hunger, Joy, Energy, or Hygiene is projected to drop to `30` or below while awake (minimum 15-minute cooldown after closing).
   - **Fully rested:** When a sleeping Pokémon recovers Energy to `100` (minimum 10-minute delay).
@@ -93,11 +93,11 @@ Both features are **off by default** and can be toggled independently in **Setti
 - **Note:** Because alerts use battery-friendly Doze-safe alarms, delivery may shift by a few minutes when the watch is idle. Offline care rules remain forgiving (stats floor at 15 while closed so your Pokémon will not run away).
 
 ### Watch Face Complications
-- **How to add them:** Long-press your regular watch face → **Customize** → tap any complication slot → choose under **TamaPoke**:
-  - **TamaPoke Sprite (`SMALL_IMAGE`):** Displays your active Pokémon's full-color pixel-art sprite (or egg) front and center inside any circle or icon slot, switching to a monochrome Pokéball in Always-On Display (Ambient) mode.
-  - **TamaPoke Partner (`RANGED_VALUE`, `SHORT_TEXT`, `LONG_TEXT`, `SMALL_IMAGE`):** Shows your Pokémon's icon + level/status (`Lv.12`, `ZZZ`, `EVO!`, `EGG`, or `!20%` when hungry) with a stat/energy gauge on ranged slots, or a full status line with daily steps on wide `LONG_TEXT` slots.
-- **Tap action:** Tapping either complication opens TamaPoke directly.
-- **How they stay updated:** Saves a lightweight snapshot and 64×64 sprite icon whenever you leave TamaPoke (and triggers an immediate refresh), then projects offline stat changes every 15 minutes without waking the game engine or draining battery.
+- **How to add them:** Long-press your regular watch face → **Customize** → tap any complication slot → choose under **PokeGatchi**:
+  - **PokeGatchi Sprite (`SMALL_IMAGE`):** Displays your active Pokémon's full-color pixel-art sprite (or egg) front and center inside any circle or icon slot, switching to a monochrome Pokéball in Always-On Display (Ambient) mode.
+  - **PokeGatchi Partner (`RANGED_VALUE`, `SHORT_TEXT`, `LONG_TEXT`, `SMALL_IMAGE`):** Shows your Pokémon's icon + level/status (`Lv.12`, `ZZZ`, `EVO!`, `EGG`, or `!20%` when hungry) with a stat/energy gauge on ranged slots, or a full status line with daily steps on wide `LONG_TEXT` slots.
+- **Tap action:** Tapping either complication opens PokeGatchi directly.
+- **How they stay updated:** Saves a lightweight snapshot and 64×64 sprite icon whenever you leave PokeGatchi (and triggers an immediate refresh), then projects offline stat changes every 15 minutes without waking the game engine or draining battery.
 
 ### Solo Battles (Gen-1 Type Matchups)
 - **How to battle:** Swipe up to open the **Stat Card** → swipe to **Page 2 (Battle)** → tap **BATTLE!** (requires your Pokémon to be awake with at least 10 Energy).
@@ -109,8 +109,8 @@ Both features are **off by default** and can be toggled independently in **Setti
 - **Boss Challengers & Rewards:** Every **5th win in a streak** spawns a tougher **BOSS** challenger (with boosted shiny odds). Winning grants **+10 XP** (`+25 XP` Boss), **+2 ATK** (`+3 ATK` Boss), **+1 DEF**, **+15 Joy**, **+2 Bond** (`+4` Boss), burns Weight, and tracks your total wins and best win streak. Losing resets your streak but still awards consolation `+4 XP` and `+1 DEF` — your Pokémon is never lost.
 
 ### Watch ↔ Phone Sync (Wear Data Layer)
-- Install matching **`com.tamapoke.watch`** builds on both your Wear OS watch (`:app`) and Android phone (`:mobile`).
-- Both apps sync `/tamapoke/save` automatically on pause/resume and in the background via `WearableListenerService`, or on demand from Phone **Settings → Sync Now**.
+- Install matching **`com.pokegatchi.app`** builds on both your Wear OS watch (`:app`) and Android phone (`:mobile`).
+- Both apps sync `/pokegatchi/save` automatically on pause/resume and in the background via `WearableListenerService`, or on demand from Phone **Settings → Sync Now**.
 - Merging preserves unlocked Pokédex/shiny flags (`OR`), lifetime records and step high-scores (`max()`), adopts whichever side has the newer active Pokémon state, and keeps device-local audio/step/notification preferences separate.
 
 ### 2-Player Link Battles (Phone LAN Wi-Fi & Bluetooth)

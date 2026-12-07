@@ -28,7 +28,7 @@ class TamaPokeWidgetProvider : AppWidgetProvider() {
             if (icon != null) rv.setImageViewBitmap(R.id.widget_sprite, icon)
             else rv.setImageViewResource(R.id.widget_sprite, R.drawable.ic_launcher_foreground)
 
-            val title = if (state.valid) "${state.name} Lv.${state.level}" else "TamaPoke"
+            val title = if (state.valid) "${state.name} Lv.${state.level}" else "PokeGatchi"
             rv.setTextViewText(R.id.widget_title, title)
             rv.setTextViewText(R.id.widget_status, state.statusText)
             rv.setProgressBar(R.id.widget_bar, 100, state.progress, false)

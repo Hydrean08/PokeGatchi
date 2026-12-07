@@ -69,9 +69,9 @@ object WidgetStateStore {
     fun loadProjected(context: Context): WidgetState {
         val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (!p.getBoolean("valid", false)) {
-            return WidgetState(false, "TamaPoke", 1, "Tap to choose starter", 100, 0, false)
+            return WidgetState(false, "PokeGatchi", 1, "Tap to choose starter", 100, 0, false)
         }
-        val name = p.getString("name", "TamaPoke") ?: "TamaPoke"
+        val name = p.getString("name", "PokeGatchi") ?: "PokeGatchi"
         var full = p.getInt("fullness", 80)
         var joy = p.getInt("joy", 80)
         var ene = p.getInt("energy", 80)

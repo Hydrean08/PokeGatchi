@@ -106,7 +106,7 @@ int WearSerial::printf(const char *fmt, ...) {
   int n = std::vsnprintf(buf, sizeof(buf), fmt, ap);
   va_end(ap);
 #ifdef __ANDROID__
-  __android_log_print(ANDROID_LOG_INFO, "TamaPoke", "%s", buf);
+  __android_log_print(ANDROID_LOG_INFO, "PokeGatchi", "%s", buf);
 #else
   std::fputs(buf, stdout);
 #endif
@@ -116,7 +116,7 @@ int WearSerial::printf(const char *fmt, ...) {
 void WearSerial::print(const char *s) {
   if (!s) return;
 #ifdef __ANDROID__
-  __android_log_print(ANDROID_LOG_INFO, "TamaPoke", "%s", s);
+  __android_log_print(ANDROID_LOG_INFO, "PokeGatchi", "%s", s);
 #else
   std::fputs(s, stdout);
 #endif
@@ -128,7 +128,7 @@ void WearSerial::println(const char *s) {
     return;
   }
 #ifdef __ANDROID__
-  __android_log_print(ANDROID_LOG_INFO, "TamaPoke", "%s", s);
+  __android_log_print(ANDROID_LOG_INFO, "PokeGatchi", "%s", s);
 #else
   std::printf("%s\n", s);
 #endif

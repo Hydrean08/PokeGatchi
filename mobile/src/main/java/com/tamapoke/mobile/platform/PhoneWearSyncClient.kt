@@ -10,8 +10,8 @@ import com.google.android.gms.wearable.Wearable
 import com.tamapoke.mobile.engine.TamaPokeEngine
 
 object PhoneWearSyncClient {
-    const val SYNC_PATH = "/tamapoke/save"
-    const val ACTION_SAVE_SYNCED = "com.tamapoke.mobile.ACTION_SAVE_SYNCED"
+    const val SYNC_PATH = "/pokegatchi/save"
+    const val ACTION_SAVE_SYNCED = "com.pokegatchi.app.ACTION_SAVE_SYNCED"
     const val SOURCE_PHONE = "phone"
 
     private const val PREFS_NAME = "tamapoke_phone_sync"

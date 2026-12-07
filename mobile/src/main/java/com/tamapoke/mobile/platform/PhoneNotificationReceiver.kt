@@ -33,14 +33,14 @@ class PhoneNotificationReceiver : BroadcastReceiver() {
         ) return
 
         val type = intent.getIntExtra(PhoneNotificationScheduler.EXTRA_ALERT_TYPE, -1)
-        val name = intent.getStringExtra(PhoneNotificationScheduler.EXTRA_PET_NAME)?.ifEmpty { "TamaPoke" } ?: "TamaPoke"
+        val name = intent.getStringExtra(PhoneNotificationScheduler.EXTRA_PET_NAME)?.ifEmpty { "PokeGatchi" } ?: "PokeGatchi"
 
         val (title, body) = when (type) {
             PhoneNotificationScheduler.TYPE_CARE -> "$name needs care!" to "Check food, mood, or cleanliness."
             PhoneNotificationScheduler.TYPE_RESTED -> "$name is fully rested" to "Time to wake up and play."
-            PhoneNotificationScheduler.TYPE_EVOLVE -> "$name is ready to evolve!" to "Open TamaPoke to witness it."
-            PhoneNotificationScheduler.TYPE_FAREWELL -> "$name is ready for farewell" to "Open TamaPoke to say goodbye or stay."
-            PhoneNotificationScheduler.TYPE_HATCH -> "Your egg is ready to hatch!" to "Open TamaPoke to meet your new partner."
+            PhoneNotificationScheduler.TYPE_EVOLVE -> "$name is ready to evolve!" to "Open PokeGatchi to witness it."
+            PhoneNotificationScheduler.TYPE_FAREWELL -> "$name is ready for farewell" to "Open PokeGatchi to say goodbye or stay."
+            PhoneNotificationScheduler.TYPE_HATCH -> "Your egg is ready to hatch!" to "Open PokeGatchi to meet your new partner."
             else -> return
         }
 

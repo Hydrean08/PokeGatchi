@@ -12,7 +12,7 @@ enum class LinkPhase {
 }
 
 data class LinkFighter(
-    val name: String = "TamaPoke",
+    val name: String = "PokeGatchi",
     val speciesId: Int = 1,
     val level: Int = 1,
     val hp: Int = 50,
@@ -79,7 +79,7 @@ class LinkBattleController(
         val mine = buildLocalFighter(pet)
         publish(LinkBattleUiState(mode = mode, phase = LinkPhase.HOSTING, isHost = true, player = mine, statusBanner = "Starting host…"))
         newTransport.startHosting(
-            serviceLabel = "TamaPoke-${mine.name.take(10)}",
+            serviceLabel = "PokeGatchi-${mine.name.take(10)}",
             onReady = { banner -> publish(state.copy(statusBanner = banner)) },
             onConnected = { isHost, peerName -> onConnected(isHost, peerName) },
             onMessage = { line -> onMessage(line) },
