@@ -57,7 +57,23 @@ static bool regionAllowedForMask(int16_t d, uint8_t mask) {
 
 uint16_t calcMaxHp(int16_t speciesId, uint16_t level) {
   const DexEntry &d = DEX_TBL[speciesId];
-  return static_cast<uint16_t>(28U + (d.bHp * 3U) / 4U + level * 2U);
+  uint32_t lv = level < 1U ? 1U : (level > 100U ? 100U : level);
+  return static_cast<uint16_t>(((2U * d.bHp + 15U) * lv) / 100U + lv + 10U);
+}
+
+uint16_t calcFoeStat(uint8_t base, uint8_t gene, uint16_t level, uint8_t tr, uint16_t scalePct) {
+  uint32_t lv = level < 1U ? 1U : (level > 100U ? 100U : level);
+  uint32_t g = gene < 90U ? 90U : (gene > 110U ? 110U : gene);
+  uint32_t iv = ((g - 90U) * 31U) / 20U;
+  uint32_t ev = (static_cast<uint32_t>(tr > 100U ? 100U : tr) * 63U) / 100U;
+  uint32_t val = (((2U * base + iv + ev) * lv) / 100U + 5U) * scalePct / 100U;
+  return static_cast<uint16_t>(val < 5U ? 5U : val);
+}
+
+uint8_t specialPower(uint16_t level) {
+  if (level <= 15U) return 40U;
+  if (level <= 35U) return 65U;
+  return 85U;
 }
 
 static uint8_t wildTimePhase(const Pet &pet) {
@@ -135,10 +151,10 @@ uint16_t calcDamage(const BattleFighter &atkF, const BattleFighter &defF,
   *critOut = false;
   if (effX4 == 0) return 0;
 
-  float atkRatio = static_cast<float>(atkF.atk) / static_cast<float>(std::max<uint16_t>(20, defF.def));
-  float dmg = (static_cast<float>(power) * 0.24f) * atkRatio + 4.0f;
+  uint16_t lv = atkF.level < 1U ? 1U : (atkF.level > 100U ? 100U : atkF.level);
+  float atkRatio = static_cast<float>(atkF.atk) / static_cast<float>(std::max<uint16_t>(5, defF.def));
+  float dmg = (((2.0f * static_cast<float>(lv) / 5.0f + 2.0f) * static_cast<float>(power) * atkRatio) / 50.0f) + 2.0f;
 
-  // Same-Type Attack Bonus (STAB)
   if (moveType == atkF.type1 || (atkF.type2 < T_COUNT && moveType == atkF.type2)) {
     dmg *= 1.5f;
   }
@@ -146,13 +162,12 @@ uint16_t calcDamage(const BattleFighter &atkF, const BattleFighter &defF,
 
   if (defF.guarding) dmg *= 0.5f;
 
-  int critChance = 12 - static_cast<int>(std::min<uint16_t>(4, atkF.spe / 45));
-  if (random(critChance) == 0) {
+  if (random(16) == 0) {
     dmg *= 1.5f;
     *critOut = true;
   }
 
-  dmg *= (90.0f + static_cast<float>(random(21))) / 100.0f;
+  dmg *= (85.0f + static_cast<float>(random(16))) / 100.0f;
   int finalDmg = static_cast<int>(dmg + 0.5f);
   return static_cast<uint16_t>(finalDmg < 1 ? 1 : finalDmg);
 }
@@ -172,9 +187,9 @@ void BattleState::start(const Pet &pet, uint32_t nowMs) {
   player.level = pet.level();
   player.maxHp = calcMaxHp(player.speciesId, player.level);
   player.hp = player.maxHp;
-  player.atk = std::max<uint16_t>(25, pet.atkStat());
-  player.def = std::max<uint16_t>(25, pet.defStat());
-  player.spe = std::max<uint16_t>(25, pet.speStat());
+  player.atk = std::max<uint16_t>(5, pet.atkStat());
+  player.def = std::max<uint16_t>(5, pet.defStat());
+  player.spe = std::max<uint16_t>(5, pet.speStat());
   TypePair pt = dexTypes(player.speciesId);
   player.type1 = pt.t1;
   player.type2 = pt.t2;
@@ -187,11 +202,12 @@ void BattleState::start(const Pet &pet, uint32_t nowMs) {
   foe.level = static_cast<uint16_t>(fLvl < 1 ? 1 : fLvl);
   const DexEntry &fd = DEX_TBL[foe.speciesId];
   uint16_t scalePct = isBoss ? 105 : 95;
+  uint8_t foeTr = isBoss ? 25 : 0;
   foe.maxHp = static_cast<uint16_t>(calcMaxHp(foe.speciesId, foe.level) * scalePct / 100U);
   foe.hp = foe.maxHp;
-  foe.atk = static_cast<uint16_t>((fd.bAtk + foe.level) * scalePct / 100U);
-  foe.def = static_cast<uint16_t>((fd.bDef + foe.level) * scalePct / 100U);
-  foe.spe = static_cast<uint16_t>((fd.bSpe + foe.level) * scalePct / 100U);
+  foe.atk = calcFoeStat(fd.bAtk, 100, foe.level, foeTr, scalePct);
+  foe.def = calcFoeStat(fd.bDef, 100, foe.level, foeTr, scalePct);
+  foe.spe = calcFoeStat(fd.bSpe, 100, foe.level, foeTr, scalePct);
   TypePair ft = dexTypes(foe.speciesId);
   foe.type1 = ft.t1;
   foe.type2 = ft.t2;
@@ -219,9 +235,9 @@ void BattleState::startGym(const Pet &pet, int8_t gIdx, uint32_t nowMs) {
   player.level = pet.level();
   player.maxHp = calcMaxHp(player.speciesId, player.level);
   player.hp = player.maxHp;
-  player.atk = std::max<uint16_t>(25, pet.atkStat());
-  player.def = std::max<uint16_t>(25, pet.defStat());
-  player.spe = std::max<uint16_t>(25, pet.speStat());
+  player.atk = std::max<uint16_t>(5, pet.atkStat());
+  player.def = std::max<uint16_t>(5, pet.defStat());
+  player.spe = std::max<uint16_t>(5, pet.speStat());
   TypePair pt = dexTypes(player.speciesId);
   player.type1 = pt.t1;
   player.type2 = pt.t2;
@@ -234,9 +250,9 @@ void BattleState::startGym(const Pet &pet, int8_t gIdx, uint32_t nowMs) {
   uint16_t scalePct = 108;
   foe.maxHp = static_cast<uint16_t>(calcMaxHp(foe.speciesId, foe.level) * scalePct / 100U);
   foe.hp = foe.maxHp;
-  foe.atk = static_cast<uint16_t>((fd.bAtk + foe.level) * scalePct / 100U);
-  foe.def = static_cast<uint16_t>((fd.bDef + foe.level) * scalePct / 100U);
-  foe.spe = static_cast<uint16_t>((fd.bSpe + foe.level) * scalePct / 100U);
+  foe.atk = calcFoeStat(fd.bAtk, 105, foe.level, 35, scalePct);
+  foe.def = calcFoeStat(fd.bDef, 105, foe.level, 35, scalePct);
+  foe.spe = calcFoeStat(fd.bSpe, 105, foe.level, 35, scalePct);
   TypePair ft = dexTypes(foe.speciesId);
   foe.type1 = ft.t1;
   foe.type2 = ft.t2;
@@ -305,7 +321,8 @@ bool BattleState::tryCatchFoe(Pet &pet, uint8_t ballKind) {
 uint8_t BattleState::pickFoeAction() const {
   if (foe.hp * 4 < foe.maxHp && random(100) < 30) return BACT_GUARD;
   if (foe.charges > 0) {
-    uint8_t eff = typeEffectivenessX4(foe.type1, player.type1, player.type2);
+    uint8_t specType = bestSpecialType(foe.type1, foe.type2, player.type1, player.type2);
+    uint8_t eff = typeEffectivenessX4(specType, player.type1, player.type2);
     int chance = (eff >= 8) ? 75 : (eff <= 2) ? 20 : 50;
     if (random(100) < chance) return BACT_SPECIAL;
   }
@@ -351,8 +368,10 @@ void BattleState::executeTurnStep(bool actorIsPlayer, uint8_t act, uint32_t nowM
     return;
   }
 
-  uint8_t moveType = (act == BACT_SPECIAL) ? atkF.type1 : static_cast<uint8_t>(T_NORMAL);
-  uint8_t power = (act == BACT_SPECIAL) ? 65 : 42;
+  uint8_t moveType = (act == BACT_SPECIAL)
+                         ? bestSpecialType(atkF.type1, atkF.type2, defF.type1, defF.type2)
+                         : static_cast<uint8_t>(T_NORMAL);
+  uint8_t power = (act == BACT_SPECIAL) ? specialPower(atkF.level) : 40U;
   const char *moveName = (act == BACT_SPECIAL) ? TYPE_MOVES[moveType] : "TACKLE";
   if (act == BACT_SPECIAL) {
     if (atkF.charges > 0) atkF.charges--;

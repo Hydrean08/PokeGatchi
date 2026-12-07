@@ -71,6 +71,15 @@ static inline uint8_t typeEffectivenessX4(uint8_t atkType, uint8_t defT1, uint8_
   return static_cast<uint8_t>(m1 * m2);
 }
 
+static inline uint8_t bestSpecialType(uint8_t atkT1, uint8_t atkT2, uint8_t defT1, uint8_t defT2) {
+  if (atkT2 < T_COUNT && atkT2 != atkT1) {
+    uint8_t e1 = typeEffectivenessX4(atkT1, defT1, defT2);
+    uint8_t e2 = typeEffectivenessX4(atkT2, defT1, defT2);
+    if (e2 > e1) return atkT2;
+  }
+  return atkT1;
+}
+
 static const TypePair DEX_TYPES[387] = {
   {T_NORMAL, T_NONE},
   {T_GRASS, T_POISON}, // 1

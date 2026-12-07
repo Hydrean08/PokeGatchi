@@ -455,6 +455,78 @@ int main() {
     mp4.end();
   }
 
+  // Battle scaling regressions: bestSpecialType, Lv.29 vs trained Lv.9, and Lv.10 vs Lv.50 Giovanni
+  assert(bestSpecialType(T_GRASS, T_POISON, T_FIRE, T_NONE) == T_POISON);
+  assert(bestSpecialType(T_GRASS, T_POISON, T_WATER, T_NONE) == T_GRASS);
+  wearPrefsResetMemory();
+  wearPrefsSetDir(tmpDir);
+  {
+    Pet ivy;
+    ivy.speciesId = 2;
+    ivy.ageMinutes = 28U * MINUTES_PER_LEVEL;
+    ivy.geneAtk = ivy.geneDef = ivy.geneSpe = 100;
+    ivy.trAtk = ivy.trDef = ivy.trSpe = 0;
+    assert(ivy.level() == 29 && ivy.atkStat() < 70);
+
+    Pet charm;
+    charm.speciesId = 4;
+    charm.ageMinutes = 8U * MINUTES_PER_LEVEL;
+    charm.geneAtk = charm.geneDef = charm.geneSpe = 100;
+    charm.trAtk = 52;
+    charm.trDef = 46;
+    charm.trSpe = 0;
+    assert(charm.level() == 9 && charm.atkStat() < 25);
+
+    for (int trial = 0; trial < 5; trial++) {
+      BattleState sim;
+      sim.start(ivy, 1000);
+      sim.foe.speciesId = 4;
+      sim.foe.level = 9;
+      sim.foe.maxHp = 27;
+      sim.foe.hp = 27;
+      sim.foe.atk = charm.atkStat();
+      sim.foe.def = charm.defStat();
+      sim.foe.spe = charm.speStat();
+      sim.foe.type1 = T_FIRE;
+      sim.foe.type2 = T_NONE;
+      sim.foe.charges = 2;
+      uint32_t now = 2000;
+      for (int turn = 0; turn < 20 && sim.phase != B_VICTORY && sim.phase != B_DEFEAT; turn++) {
+        if (sim.phase == B_INPUT) {
+          BattleAction act = (sim.player.charges > 0) ? BACT_SPECIAL : BACT_TACKLE;
+          sim.chooseAction(act, ivy, now);
+        }
+        now += 800;
+        sim.update(ivy, now);
+        now += 800;
+        sim.update(ivy, now);
+      }
+      assert(sim.phase == B_VICTORY);
+      assert(sim.player.hp > (sim.player.maxHp * 55) / 100);
+    }
+
+    Pet lowMaxTr;
+    lowMaxTr.speciesId = 4;
+    lowMaxTr.ageMinutes = 9U * MINUTES_PER_LEVEL;
+    lowMaxTr.geneAtk = lowMaxTr.geneDef = lowMaxTr.geneSpe = 110;
+    lowMaxTr.trAtk = lowMaxTr.trDef = lowMaxTr.trSpe = 100;
+    assert(lowMaxTr.level() == 10);
+    BattleState gymSim;
+    gymSim.startGym(lowMaxTr, 7, 1000);  // Lv.50 Giovanni
+    uint32_t gNow = 2000;
+    for (int turn = 0; turn < 20 && gymSim.phase != B_VICTORY && gymSim.phase != B_DEFEAT; turn++) {
+      if (gymSim.phase == B_INPUT) {
+        BattleAction act = (gymSim.player.charges > 0) ? BACT_SPECIAL : BACT_TACKLE;
+        gymSim.chooseAction(act, lowMaxTr, gNow);
+      }
+      gNow += 800;
+      gymSim.update(lowMaxTr, gNow);
+      gNow += 800;
+      gymSim.update(lowMaxTr, gNow);
+    }
+    assert(gymSim.phase == B_DEFEAT);
+  }
+
   std::remove((std::string(olderDir) + "/tamapoke_nvs.bin").c_str());
   ::rmdir(olderDir);
 

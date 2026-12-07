@@ -28,7 +28,7 @@ struct BattleFighter {
   uint16_t def = 50;
   uint16_t spe = 50;
   uint8_t type1 = 0;
-  uint8_t type2 = 15;
+  uint8_t type2 = 18;
   uint8_t charges = 2;
   bool shiny = false;
   bool guarding = false;

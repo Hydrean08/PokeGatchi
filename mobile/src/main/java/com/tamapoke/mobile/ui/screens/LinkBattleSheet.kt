@@ -27,6 +27,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,7 +59,7 @@ import com.tamapoke.mobile.ui.theme.TamaColors
 fun LinkLobbySheet(
     mode: LinkMode,
     state: LinkBattleUiState,
-    onHost: () -> Unit,
+    onHost: (Boolean) -> Unit,
     onScan: () -> Unit,
     onJoinPeer: (PeerDevice) -> Unit,
     onJoinManual: (String, Int) -> Unit,
@@ -66,6 +67,7 @@ fun LinkLobbySheet(
 ) {
     var manualHost by remember { mutableStateOf("") }
     var manualPort by remember { mutableStateOf("") }
+    var flatLv50 by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = TamaColors.CreamBg) {
         Column(
             modifier = Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
@@ -76,9 +78,20 @@ fun LinkLobbySheet(
             if (state.statusBanner.isNotEmpty()) {
                 Text(state.statusBanner, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TamaColors.CobaltBlue)
             }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(TamaColors.CardWhite).padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Flat Lv.50 Rules", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TamaColors.InkDark)
+                    Text("Scale both fighters to Lv.50 when hosting", fontSize = 11.sp, color = TamaColors.InkMuted)
+                }
+                Switch(checked = flatLv50, onCheckedChange = { flatLv50 = it })
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = onHost, modifier = Modifier.weight(1f).height(48.dp),
+                    onClick = { onHost(flatLv50) }, modifier = Modifier.weight(1f).height(48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = TamaColors.EmeraldOk),
                 ) { Text("Host Match", fontWeight = FontWeight.Bold) }
                 OutlinedButton(
@@ -140,7 +153,7 @@ fun LinkBattleArena(
         }
         return
     }
-    val pType = PokeTypeUi.fromId(state.player.type1) ?: PokeTypeUi.NORMAL
+    val pType = PokeTypeUi.fromId(state.specialType) ?: PokeTypeUi.NORMAL
     val effTag = when {
         state.specialEffX4 == 0 -> "0x"; state.specialEffX4 >= 16 -> "4x!"
         state.specialEffX4 >= 8 -> "2x!"; state.specialEffX4 <= 2 -> "0.5x"; else -> ""

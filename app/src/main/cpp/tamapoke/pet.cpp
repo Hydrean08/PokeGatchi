@@ -417,7 +417,12 @@ void Pet::rename(const char *name) {
 }
 
 static uint16_t calcStat(uint8_t base, uint8_t gene, uint16_t lvl, uint8_t tr) {
-  return (uint16_t)base * gene / 100 + lvl + tr;
+  uint32_t lv = lvl < 1U ? 1U : (lvl > 100U ? 100U : lvl);
+  uint32_t g = gene < 90U ? 90U : (gene > 110U ? 110U : gene);
+  uint32_t iv = ((g - 90U) * 31U) / 20U;
+  uint32_t ev = (static_cast<uint32_t>(tr > 100U ? 100U : tr) * 63U) / 100U;
+  uint32_t val = ((2U * base + iv + ev) * lv) / 100U + 5U;
+  return static_cast<uint16_t>(val < 5U ? 5U : val);
 }
 
 uint16_t Pet::atkStat() const {

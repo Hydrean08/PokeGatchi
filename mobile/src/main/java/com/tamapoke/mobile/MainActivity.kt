@@ -360,7 +360,7 @@ class MainActivity : ComponentActivity() {
             LinkLobbySheet(
                 mode = activeLinkSheet,
                 state = linkState,
-                onHost = { startLinkHost(activeLinkSheet) },
+                onHost = { flatLv50 -> startLinkHost(activeLinkSheet, flatLv50) },
                 onScan = { startLinkScan(activeLinkSheet) },
                 onJoinPeer = { peer -> joinLinkPeer(activeLinkSheet, peer) },
                 onJoinManual = { ip, port ->
@@ -594,9 +594,9 @@ class MainActivity : ComponentActivity() {
         startLinkScan(LinkMode.BLUETOOTH)
     }
 
-    private fun startLinkHost(mode: LinkMode) {
+    private fun startLinkHost(mode: LinkMode, flatLv50: Boolean = false) {
         activeLinkSheet = LinkMode.NONE
-        linkController.host(newTransportFor(mode), mode, petState)
+        linkController.host(newTransportFor(mode), mode, petState, flatLv50)
     }
 
     private fun startLinkScan(mode: LinkMode) {

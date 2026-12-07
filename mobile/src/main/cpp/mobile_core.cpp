@@ -606,7 +606,8 @@ void mobileFillBattleState(int32_t out[30]) {
   out[19] = gBattle.playerAnimHurt ? 1 : 0;
   out[20] = gBattle.foeAnimAtk ? 1 : 0;
   out[21] = gBattle.foeAnimHurt ? 1 : 0;
-  out[22] = typeEffectivenessX4(gBattle.player.type1, gBattle.foe.type1, gBattle.foe.type2);
+  uint8_t specType = bestSpecialType(gBattle.player.type1, gBattle.player.type2, gBattle.foe.type1, gBattle.foe.type2);
+  out[22] = typeEffectivenessX4(specType, gBattle.foe.type1, gBattle.foe.type2);
   out[23] = gBattle.gymIndex;
   out[24] = gBattle.canCatch ? 1 : 0;
   out[25] = gBattle.caught ? 1 : 0;

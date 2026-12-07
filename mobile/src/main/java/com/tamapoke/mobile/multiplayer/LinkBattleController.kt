@@ -21,7 +21,7 @@ data class LinkFighter(
     val def: Int = 50,
     val spe: Int = 50,
     val type1: Int = 0,
-    val type2: Int = 15,
+    val type2: Int = 18,
     val charges: Int = 2,
     val shiny: Boolean = false,
 )
@@ -30,6 +30,7 @@ data class LinkBattleUiState(
     val mode: LinkMode = LinkMode.NONE,
     val phase: LinkPhase = LinkPhase.IDLE,
     val isHost: Boolean = false,
+    val flatLv50: Boolean = false,
     val statusBanner: String = "",
     val peers: List<PeerDevice> = emptyList(),
     val player: LinkFighter = LinkFighter(),
@@ -43,7 +44,8 @@ data class LinkBattleUiState(
     val playerWon: Boolean? = null,
 ) {
     val isActive: Boolean get() = phase != LinkPhase.IDLE
-    val specialEffX4: Int get() = PokeTypeChart.effectivenessX4(player.type1, foe.type1, foe.type2)
+    val specialType: Int get() = PokeTypeChart.bestSpecialType(player.type1, player.type2, foe.type1, foe.type2)
+    val specialEffX4: Int get() = PokeTypeChart.effectivenessX4(specialType, foe.type1, foe.type2)
 }
 
 class LinkBattleController(
@@ -56,6 +58,8 @@ class LinkBattleController(
     private var pendingHostAct: Int? = null
     private var pendingClientAct: Int? = null
     private var rewardRecorded = false
+    private var localPet: PetSnapshot? = null
+    private var sentFlatHello = false
 
     private fun publish(next: LinkBattleUiState) {
         state = next
@@ -72,12 +76,14 @@ class LinkBattleController(
         )
     }
 
-    fun host(newTransport: BattleTransport, mode: LinkMode, pet: PetSnapshot) {
+    fun host(newTransport: BattleTransport, mode: LinkMode, pet: PetSnapshot, flatLv50: Boolean = false) {
         closeTransportOnly()
         rewardRecorded = false
+        sentFlatHello = false
+        localPet = pet
         transport = newTransport
-        val mine = buildLocalFighter(pet)
-        publish(LinkBattleUiState(mode = mode, phase = LinkPhase.HOSTING, isHost = true, player = mine, statusBanner = "Starting host…"))
+        val mine = buildLocalFighter(pet, flatLv50)
+        publish(LinkBattleUiState(mode = mode, phase = LinkPhase.HOSTING, isHost = true, flatLv50 = flatLv50, player = mine, statusBanner = "Starting host…"))
         newTransport.startHosting(
             serviceLabel = "PokeGatchi-${mine.name.take(10)}",
             onReady = { banner -> publish(state.copy(statusBanner = banner)) },
@@ -90,9 +96,11 @@ class LinkBattleController(
     fun join(newTransport: BattleTransport, mode: LinkMode, peer: PeerDevice, pet: PetSnapshot) {
         closeTransportOnly()
         rewardRecorded = false
+        sentFlatHello = false
+        localPet = pet
         transport = newTransport
-        val mine = buildLocalFighter(pet)
-        publish(LinkBattleUiState(mode = mode, phase = LinkPhase.CONNECTING, isHost = false, player = mine, statusBanner = "Connecting to ${peer.name}…"))
+        val mine = buildLocalFighter(pet, false)
+        publish(LinkBattleUiState(mode = mode, phase = LinkPhase.CONNECTING, isHost = false, flatLv50 = false, player = mine, statusBanner = "Connecting to ${peer.name}…"))
         newTransport.connectToPeer(
             peer = peer,
             onConnected = { isHost, peerName -> onConnected(isHost, peerName) },
@@ -101,13 +109,17 @@ class LinkBattleController(
         )
     }
 
+    private fun sendHello(p: LinkFighter, flatLv50: Boolean) {
+        val cleanName = p.name.replace("|", "")
+        val f = if (flatLv50) 1 else 0
+        transport?.send("HELLO|$cleanName|${p.speciesId}|${p.level}|${p.maxHp}|${p.atk}|${p.def}|${p.spe}|${p.type1}|${p.type2}|${if (p.shiny) 1 else 0}|$f")
+    }
+
     private fun onConnected(isHost: Boolean, peerName: String) {
         pendingHostAct = null
         pendingClientAct = null
-        val p = state.player
-        val cleanName = p.name.replace("|", "")
         publish(state.copy(isHost = isHost, statusBanner = "Connected to $peerName! Syncing…"))
-        transport?.send("HELLO|$cleanName|${p.speciesId}|${p.level}|${p.maxHp}|${p.atk}|${p.def}|${p.spe}|${p.type1}|${p.type2}|${if (p.shiny) 1 else 0}")
+        sendHello(state.player, state.flatLv50)
     }
 
     fun chooseAction(act: Int) {
@@ -159,22 +171,32 @@ class LinkBattleController(
 
     private fun handleHello(parts: List<String>) {
         if (parts.size < 11) return
+        val hostFlat = (parts.getOrNull(11)?.toIntOrNull() ?: 0) != 0
         val opp = LinkFighter(
             name = parts[1].ifEmpty { "Rival" },
-            speciesId = (parts[2].toIntOrNull() ?: 1).coerceIn(1, 151),
+            speciesId = (parts[2].toIntOrNull() ?: 1).coerceIn(1, 386),
             level = maxOf(1, parts[3].toIntOrNull() ?: 1),
             hp = maxOf(10, parts[4].toIntOrNull() ?: 50),
             maxHp = maxOf(10, parts[4].toIntOrNull() ?: 50),
-            atk = maxOf(10, parts[5].toIntOrNull() ?: 50),
-            def = maxOf(10, parts[6].toIntOrNull() ?: 50),
-            spe = maxOf(10, parts[7].toIntOrNull() ?: 50),
-            type1 = (parts[8].toIntOrNull() ?: 0).coerceIn(0, 14),
-            type2 = parts[9].toIntOrNull() ?: 15,
+            atk = maxOf(5, parts[5].toIntOrNull() ?: 50),
+            def = maxOf(5, parts[6].toIntOrNull() ?: 50),
+            spe = maxOf(5, parts[7].toIntOrNull() ?: 50),
+            type1 = (parts[8].toIntOrNull() ?: 0).coerceIn(0, 17),
+            type2 = (parts[9].toIntOrNull() ?: 18).coerceIn(0, 18),
             charges = 2,
             shiny = (parts[10].toIntOrNull() ?: 0) != 0,
         )
-        TamaPokeEngine.playSfx(9)
-        publish(state.copy(phase = LinkPhase.SELECT_ACTION, foe = opp, turn = 1, logLine = "VS ${opp.name} (Lv.${opp.level})!"))
+        var myFighter = state.player
+        var flat = state.flatLv50
+        if (!state.isHost && hostFlat && !sentFlatHello) {
+            sentFlatHello = true
+            flat = true
+            localPet?.let { myFighter = buildLocalFighter(it, true) }
+            sendHello(myFighter, true)
+        }
+        if (state.phase != LinkPhase.SELECT_ACTION) TamaPokeEngine.playSfx(9)
+        val tag = if (flat) " [Lv.50]" else ""
+        publish(state.copy(phase = LinkPhase.SELECT_ACTION, flatLv50 = flat, player = myFighter, foe = opp, turn = 1, logLine = "VS ${opp.name} (Lv.${opp.level})$tag!"))
     }
 
     private fun tryResolveHostTurn() {
@@ -208,7 +230,7 @@ class LinkBattleController(
             }
             val isSpec = act == TamaPokeEngine.ACTION_SPECIAL && atkF.charges > 0
             val nextChg = if (isSpec) atkF.charges - 1 else minOf(3, atkF.charges + 1)
-            val hit = PokeTypeChart.calcDamage(atkF.name, atkF.atk, atkF.spe, atkF.type1, atkF.type2, defF.def, defF.type1, defF.type2, defGuard, isSpec)
+            val hit = PokeTypeChart.calcDamage(atkF.name, atkF.level, atkF.atk, atkF.spe, atkF.type1, atkF.type2, defF.def, defF.type1, defF.type2, defGuard, isSpec)
             val newAtk = atkF.copy(charges = nextChg)
             val newDef = defF.copy(hp = maxOf(0, defF.hp - hit.dmg))
             if (isHostActor) { h = newAtk; c = newDef } else { c = newAtk; h = newDef }
@@ -291,14 +313,18 @@ class LinkBattleController(
         transport = null
     }
 
-    private fun buildLocalFighter(pet: PetSnapshot): LinkFighter {
+    private fun buildLocalFighter(pet: PetSnapshot, flatLv50: Boolean): LinkFighter {
         val d = TamaPokeEngine.readDexDetail(pet.speciesId)
         val baseHp = d?.hp ?: 50
-        val maxHp = 28 + (baseHp * 3) / 4 + pet.level * 2
+        val lv = if (flatLv50) 50 else maxOf(1, pet.level)
+        val maxHp = PokeTypeChart.calcMaxHp(baseHp, lv)
+        val atk = if (flatLv50) PokeTypeChart.calcStat(d?.atk ?: 50, 100, 50, pet.trAtk) else maxOf(5, pet.atkStat)
+        val def = if (flatLv50) PokeTypeChart.calcStat(d?.def ?: 50, 100, 50, pet.trDef) else maxOf(5, pet.defStat)
+        val spe = if (flatLv50) PokeTypeChart.calcStat(d?.spe ?: 50, 100, 50, pet.trSpe) else maxOf(5, pet.speStat)
         return LinkFighter(
-            name = pet.name, speciesId = maxOf(1, pet.speciesId), level = pet.level,
-            hp = maxHp, maxHp = maxHp, atk = maxOf(25, pet.atkStat), def = maxOf(25, pet.defStat),
-            spe = maxOf(25, pet.speStat), type1 = d?.type1 ?: 0, type2 = d?.type2 ?: 15,
+            name = pet.name, speciesId = maxOf(1, pet.speciesId), level = lv,
+            hp = maxHp, maxHp = maxHp, atk = atk, def = def, spe = spe,
+            type1 = d?.type1 ?: 0, type2 = d?.type2 ?: 18,
             charges = 2, shiny = pet.shiny,
         )
     }

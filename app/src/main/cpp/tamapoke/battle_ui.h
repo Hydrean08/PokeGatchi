@@ -177,8 +177,9 @@ void renderBattle() {
     bool ready = (battle.phase == B_INPUT);
     drawBattleBtn(58 + UI_DX, 312, 168, 44, "TACKLE", ready ? UI_WHITE : UI_TRACK, UI_INK);
     bool canSpec = ready && battle.player.charges > 0;
-    uint16_t specBg = canSpec ? TYPE_COLORS[battle.player.type1] : UI_TRACK;
-    drawBattleBtn(240 + UI_DX, 312, 168, 44, TYPE_MOVES[battle.player.type1],
+    uint8_t specType = bestSpecialType(battle.player.type1, battle.player.type2, battle.foe.type1, battle.foe.type2);
+    uint16_t specBg = canSpec ? TYPE_COLORS[specType] : UI_TRACK;
+    drawBattleBtn(240 + UI_DX, 312, 168, 44, TYPE_MOVES[specType],
                   specBg, canSpec ? UI_WHITE : UI_INK);
     drawBattleBtn(92 + UI_DX, 364, 134, 44, "GUARD", ready ? UI_BAR_WARN : UI_TRACK, UI_INK);
     drawBattleBtn(240 + UI_DX, 364, 134, 44, "RUN", UI_WHITE, UI_INK);

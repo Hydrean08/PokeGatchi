@@ -60,7 +60,10 @@ private fun BattleArena(
     foeSprite: Bitmap?,
     onRefresh: () -> Unit,
 ) {
-    val pType = PokeTypeUi.fromId(battle.playerType1) ?: PokeTypeUi.NORMAL
+    val specTypeId = com.tamapoke.mobile.multiplayer.PokeTypeChart.bestSpecialType(
+        battle.playerType1, battle.playerType2, battle.foeType1, battle.foeType2
+    )
+    val pType = PokeTypeUi.fromId(specTypeId) ?: PokeTypeUi.NORMAL
     val effTag = when {
         battle.specialEffX4 == 0 -> "0x"
         battle.specialEffX4 >= 16 -> "4x!"

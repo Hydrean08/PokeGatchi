@@ -69,7 +69,7 @@ After installing once on both your phone and watch:
 - **Step Counter & Daily Step Goals (`500` / `2K` / `5K`):** Uses `Sensor.TYPE_STEP_COUNTER` only when opened/foregrounded (zero background battery drain). Every **100 steps** cracks eggs (`300` hatches) or burns `-2` Weight, `+2` Joy, `+2m` age; every **500 steps** grants `+1 SPD` + `+1 Bond`. Crossing **500 / 2,000 / 5,000** daily steps unlocks milestone Joy, Bond, XP, and Poké/Great/Ultra Balls.
 
 ### 3. Battle Arena, 24 Gyms, Poké Balls & Wild Catching
-- **18-Type Matchup Arena:** Real `ATK / DEF / SPD` stats + `0×` / `0.5×` / `1×` / `2×` / `4×` dual-type effectiveness (`Normal` through `Dark`, `Steel`, `Fairy`), `1.5×` STAB, Speed-weighted crits, and Charge management (`TACKLE` builds `+1`, **Signature Type Move** costs `1` Charge, `GUARD` halves damage & heals `+10% HP`).
+- **18-Type Matchup Arena:** Mainline level-scaled `HP / ATK / DEF / SPD` stats and damage math (`(2*Lv/5 + 2) * Power`), tiered Special power by level (`40`/`65`/`85`), automatic best-STAB type pick for dual-type Pokémon, `0×`–`4×` effectiveness across all 18 types (`Normal` through `Dark`, `Steel`, `Fairy`), `1/16` critical hits, and Charge management (`TACKLE` builds `+1`, **Signature Type Move** costs `1` Charge, `GUARD` halves damage & heals `+10% HP`).
 - **Time-of-Day & Live Weather Wild Spawns:** Wild encounters adapt to your local clock (`Day` / `Dawn-Sunset` / `Night`) and Open-Meteo **Live Weather** (~70% weighted toward weather/time-matching types; non-Boss `Ghost` and `Dark` Pokémon only appear at **Night** or in **Fog**). Boss challengers appear every **5-win streak**.
 - **Wild Shiny Odds:** **1/128** in normal wild battles and **1/32** on Boss encounters.
 - **Poké Ball Inventory & Catch Rates (1 throw per wild victory; breaks out = flees):**
@@ -86,7 +86,7 @@ After installing once on both your phone and watch:
 
 ### 4. Pokémon Box, Partner Swap & 2-Player Link Play
 - **Pokémon Box (36 Slots):** Stores caught wild Pokémon and 3-day Farewell graduates with their full IVs, training stats, ribbons, Shiny state, and nicknames. Swap any Box Pokémon into the active slot anytime from Watch (`BOX` on Stat Card Page 0) or Phone (**Box**), or release duplicates.
-- **2-Player Link Battles & Link Trades (Phone):** Over the same Wi-Fi LAN (`NsdManager` + TCP or manual IP) or paired **Bluetooth** RFCOMM, host or join a friend for turn-based PvP battles or trade active/Box Pokémon directly across devices.
+- **2-Player Link Battles & Link Trades (Phone):** Over the same Wi-Fi LAN (`NsdManager` + TCP or manual IP) or paired **Bluetooth** RFCOMM, host or join a friend for turn-based PvP battles (with optional **Flat Lv.50 Rules** when hosting) or trade active/Box Pokémon directly across devices.
 
 ### 5. Live Weather, Seasonal Holidays & 386 Region Sprite Packs
 - **Live Weather & Type Moods:** Enter any City/ZIP under **Phone Settings → Live Weather** (powered by keyless Open-Meteo). Syncs real sunrise/sunset times, rain/snow/fog/thunderstorm visuals, temperature pill, and weather moods to your Watch (`Fire` loves warm sun, `Water`/`Grass` love rain, `Ice` loves snow, `Electric` loves storms — loved weather halves Joy drain!).
