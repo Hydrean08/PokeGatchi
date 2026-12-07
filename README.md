@@ -16,7 +16,7 @@ Runs the original C++17 game engine, all 151 + shiny animated sprites from [PMD 
 3. **Home Screen Widget:** Long-press your phone home screen → **Widgets** → **PokeGatchi Partner** to display your Pokémon's sprite, level, status bar, and daily steps.
 
 ### Phone App Features
-- **Home:** Real-time day/night & biome habitat, tap-to-pet / hatch eggs, Hunger/Joy/Energy/Hygiene meters, Feed (3 berries + candy), Play (Quick Play, Ball Tap minigame, 10s Punching Bag strength trainer), Sleep, Clean, Medals, and Rename.
+- **Home:** Real-time day/night & biome habitat with clouds/sun/moon/snow/waves, autonomous walking & posing partner, bath bubble & evolution FX, pixel poop cleanup, tap-to-pet / hatch eggs, Hunger/Joy/Energy/Hygiene meters, Feed (3 berries + candy), Play (Quick Play, watch-accurate physics Ball Juggle minigame with your Pokémon chasing underneath, 10s swinging Punching Bag strength trainer), Sleep, Level/Evo progress, Medals, and Rename.
 - **Battle (Solo & Link):** Full Gen-1 type-matchup arena (`0×`/`0.5×`/`1×`/`2×`/`4×`, `1.5×` STAB, live type hints, Boss challengers every 5-win streak), plus **LAN Wi-Fi** (mDNS discovery + TCP) and **Bluetooth** 2-player turn-based link battles.
 - **Pokédex:** Filterable 151-Pokémon grid with cached pixel-art thumbnails, silhouettes, detail stats, and shiny toggle.
 - **Settings & Watch Sync:** Hardware Step Counter toggle, scheduled Care/Evolution Alerts toggle, 3-level Sound synth, 9 languages, and automatic **Wear Data Layer** sync with your paired Wear OS watch (`Sync Now` / `Check Watch`).

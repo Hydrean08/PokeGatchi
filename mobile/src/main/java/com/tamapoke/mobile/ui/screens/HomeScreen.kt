@@ -1,50 +1,18 @@
 package com.tamapoke.mobile.ui.screens
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -52,21 +20,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tamapoke.mobile.engine.PetSnapshot
 import com.tamapoke.mobile.engine.TamaPokeEngine
-import com.tamapoke.mobile.ui.components.PixelSprite
+import com.tamapoke.mobile.ui.components.HabitatStage
 import com.tamapoke.mobile.ui.components.StatMeter
 import com.tamapoke.mobile.ui.components.TypePairRow
 import com.tamapoke.mobile.ui.components.statusBarColor
 import com.tamapoke.mobile.ui.theme.TamaColors
-import java.util.Calendar
 
 @Composable
-fun HomeScreen(pet: PetSnapshot, activeSprite: Bitmap?, onRefresh: () -> Unit) {
+fun HomeScreen(pet: PetSnapshot, onRefresh: () -> Unit) {
     var showFeed by remember { mutableStateOf(false) }
     var showPlay by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
     var showRelease by remember { mutableStateOf(false) }
     var showEvolve by remember { mutableStateOf(false) }
     var showFarewell by remember { mutableStateOf(false) }
+    var bathStartMs by remember { mutableLongStateOf(0L) }
 
     Column(
         modifier = Modifier
@@ -77,12 +45,15 @@ fun HomeScreen(pet: PetSnapshot, activeSprite: Bitmap?, onRefresh: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         HomeHeader(pet = pet, onRenameClick = { if (!pet.isEgg) showRename = true })
-        HabitatStage(pet = pet, sprite = activeSprite) {
+        HabitatStage(pet = pet, bathStartMs = bathStartMs) {
             if (pet.isEgg) TamaPokeEngine.eggTap() else TamaPokeEngine.caress()
             onRefresh()
         }
         if (pet.showMedalBanner && pet.newMedalName.isNotEmpty()) {
             BannerCard("New Medal: ${pet.newMedalName}", TamaColors.AmberWarn, TamaColors.InkDark) {}
+        }
+        if (pet.showMilestoneBanner) {
+            BannerCard("Great! ${pet.streak}-day Care Streak!", TamaColors.EmeraldOk, Color.White) {}
         }
         if (pet.canEvolve) {
             BannerCard("Ready to Evolve! Tap to witness", TamaColors.CrimsonBad, Color.White) { showEvolve = true }
@@ -101,7 +72,7 @@ fun HomeScreen(pet: PetSnapshot, activeSprite: Bitmap?, onRefresh: () -> Unit) {
             onFeed = { showFeed = true },
             onPlay = { showPlay = true },
             onSleep = { TamaPokeEngine.toggleSleep(); onRefresh() },
-            onClean = { TamaPokeEngine.clean(); onRefresh() },
+            onClean = { bathStartMs = System.currentTimeMillis(); TamaPokeEngine.clean(); onRefresh() },
         )
         if (!pet.isEgg) CompanionDetailsCard(pet = pet, onRelease = { showRelease = true })
     }
@@ -184,51 +155,6 @@ private fun BadgePill(icon: ImageVector, tint: Color, value: String) {
 }
 
 @Composable
-private fun HabitatStage(pet: PetSnapshot, sprite: Bitmap?, onTap: () -> Unit) {
-    val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
-    val night = pet.sleeping || hour < 6 || hour >= 20
-    val skyColors = when {
-        night -> listOf(Color(0xFF141830), Color(0xFF283052))
-        hour in 6..7 -> listOf(Color(0xFFE88D67), Color(0xFFF6D28B))
-        hour in 18..19 -> listOf(Color(0xFF6B4C8C), Color(0xFFE6865A))
-        else -> listOf(Color(0xFF6AB8E8), Color(0xFFBDE4F8))
-    }
-    val groundColor = when (pet.biome) {
-        1 -> Color(0xFFE2C98A); 2 -> Color(0xFF3E7D44); 3 -> Color(0xFF5A423C)
-        4 -> Color(0xFF7B7062); 5 -> Color(0xFFD6E6EE); else -> Color(0xFF5FB45A)
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(220.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .border(2.dp, TamaColors.InkDark, RoundedCornerShape(22.dp))
-            .background(Brush.verticalGradient(skyColors))
-            .clickable(onClick = onTap),
-    ) {
-        Box(
-            modifier = Modifier.fillMaxWidth().height(62.dp).align(Alignment.BottomCenter)
-                .background(if (night) groundColor.copy(alpha = 0.65f) else groundColor),
-        )
-        PixelSprite(sprite, Modifier.size(144.dp).align(Alignment.BottomCenter).padding(bottom = 18.dp))
-        if (pet.showHeart) {
-            Icon(Icons.Default.Favorite, null, tint = TamaColors.BerryPink, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).size(28.dp))
-        }
-        Text(
-            pet.statusText, color = if (night) Color.White else TamaColors.InkDark,
-            fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(14.dp),
-        )
-        if (pet.poops > 0) {
-            Text(
-                "Clean: ${pet.poops}", color = TamaColors.CrimsonBad, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).clip(RoundedCornerShape(8.dp))
-                    .background(TamaColors.CardWhite).padding(horizontal = 8.dp, vertical = 3.dp),
-            )
-        }
-    }
-}
-
-@Composable
 private fun BannerCard(text: String, bg: Color, fg: Color, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = bg)) {
         Text(text, color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.padding(14.dp))
@@ -290,7 +216,38 @@ private fun CompanionDetailsCard(pet: PetSnapshot, onRelease: () -> Unit) {
                 StatMeter("SPD", pet.speStat, 260, TamaColors.AmberWarn, Modifier.weight(1f))
                 StatMeter("WGT", pet.weight, 100, Color(0xFFB39860), Modifier.weight(1f))
             }
-            Text("Age: ${pet.ageMinutes / 1440}d  •  Slip-ups: ${pet.careMistakes}  •  Steps today: ${pet.stepsToday}", fontSize = 12.sp, color = TamaColors.InkMuted)
+            val intoLvl = pet.ageMinutes % 60
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Next Lv.${pet.level + 1}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TamaColors.InkDark)
+                Text("${60 - intoLvl}m left", fontSize = 12.sp, color = TamaColors.InkMuted)
+            }
+            LinearProgressIndicator(
+                progress = { intoLvl / 60f },
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                color = TamaColors.EmeraldOk,
+                trackColor = TamaColors.TrackBeige,
+            )
+            val evoText = when {
+                detail == null || detail.evolvesTo == 0 -> "Evolution: Final Form"
+                pet.level >= detail.evolveLevel + pet.careMistakes ->
+                    if (minOf(pet.fullness, minOf(pet.joy, minOf(pet.energy, pet.hygiene))) >= 40) "Evolution: Ready!"
+                    else "Evolution: Raise all stats to 40+"
+                else -> "Evolves to ${detail.evolvesToName} in ${(detail.evolveLevel + pet.careMistakes) - pet.level} lv"
+            }
+            Text(evoText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TamaColors.CobaltBlue)
+            val berryTxt = if (pet.favBerry in 0..2) listOf("Red", "Blue", "Green")[pet.favBerry] else "Unknown"
+            Text(
+                "Age: ${pet.ageMinutes / 1440}d • Best Streak: ${pet.bestStreak}d • Slip-ups: ${pet.careMistakes}",
+                fontSize = 12.sp, color = TamaColors.InkMuted,
+            )
+            Text(
+                "Wins: ${pet.battleWins} (Best ${pet.battleBestStreak}) • Fav Berry: $berryTxt • Steps: ${pet.stepsToday}",
+                fontSize = 12.sp, color = TamaColors.InkMuted,
+            )
+            Text(
+                "Training Bonus: +${pet.trAtk} ATK  •  +${pet.trDef} DEF  •  +${pet.trSpe} SPD",
+                fontSize = 12.sp, color = TamaColors.InkMuted,
+            )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 TamaPokeEngine.MEDAL_LABELS.forEachIndexed { idx, label ->
                     val got = (pet.medalsMask and (1 shl idx)) != 0

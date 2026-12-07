@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
         ) { innerPadding ->
             Box(modifier = Modifier.padding(innerPadding)) {
                 when (selectedTab) {
-                    0 -> HomeScreen(petState, activeSprite) { refreshSnapshot() }
+                    0 -> HomeScreen(petState) { refreshSnapshot() }
                     1 -> BattleScreen(
                         pet = petState,
                         battle = battleState,

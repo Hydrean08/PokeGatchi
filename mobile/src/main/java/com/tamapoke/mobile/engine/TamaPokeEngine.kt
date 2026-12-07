@@ -13,6 +13,14 @@ object TamaPokeEngine {
     const val ACT_EAT = 4
     const val ACT_HURT = 5
     const val ACT_ATTACK = 6
+    const val ACT_POSE = 7
+    const val ACT_NOD = 9
+    const val ACT_BREATH = 10
+
+    const val SFX_TAP = 0
+    const val SFX_PLAY = 2
+    const val SFX_MEDAL = 6
+    const val SFX_LEVEL = 9
 
     const val ACTION_TACKLE = 0
     const val ACTION_SPECIAL = 1
