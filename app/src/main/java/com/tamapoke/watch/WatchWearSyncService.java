@@ -21,6 +21,7 @@ public class WatchWearSyncService extends WearableListenerService {
     }
 
     private static final ExecutorService INSTALL_EXEC = Executors.newSingleThreadExecutor();
+    private static volatile ChannelClient.Channel activeChannel = null;
 
     @Override
     public void onDataChanged(DataEventBuffer dataEvents) {
@@ -35,6 +36,11 @@ public class WatchWearSyncService extends WearableListenerService {
     @Override
     public void onChannelOpened(ChannelClient.Channel channel) {
         if (!WatchApkInstaller.PATH_UPDATE_APK.equals(channel.getPath())) return;
+        ChannelClient.Channel prev = activeChannel;
+        activeChannel = channel;
+        if (prev != null && !prev.equals(channel)) {
+            Wearable.getChannelClient(this).close(prev);
+        }
         File target = WatchApkInstaller.getUpdateApkFile(this);
         if (target.exists()) target.delete();
         String nodeId = channel.getNodeId();
@@ -51,6 +57,12 @@ public class WatchWearSyncService extends WearableListenerService {
         final Context appCtx = getApplicationContext();
         final String nodeId = channel.getNodeId();
         Wearable.getChannelClient(appCtx).close(channel);
+        ChannelClient.Channel cur = activeChannel;
+        if (cur != null && !cur.equals(channel)) {
+            Log.i("PokeGatchi", "Ignoring superseded update channel close reason=" + closeReason);
+            return;
+        }
+        activeChannel = null;
         INSTALL_EXEC.execute(() -> {
             File target = WatchApkInstaller.getUpdateApkFile(appCtx);
             long len = target.length();

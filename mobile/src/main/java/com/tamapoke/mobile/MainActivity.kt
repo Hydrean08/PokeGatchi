@@ -95,25 +95,46 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val watchStatusReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val msg = intent?.getStringExtra(WatchUpdatePusher.EXTRA_STATUS_MSG) ?: return
+            applyWatchUpdateStatus(msg)
+        }
+    }
+
+    private fun applyWatchUpdateStatus(msg: String) {
+        watchUpdateStatus = msg
+        if (WatchUpdatePusher.isTerminalStatus(msg)) {
+            watchPushBusy = false
+            watchPushProgress = null
+            WatchUpdatePusher.requestWatchVersion(this)
+        }
+    }
+
     private val wearMsgListener = MessageClient.OnMessageReceivedListener { event ->
         runOnUiThread {
             when (event.path) {
                 WatchUpdatePusher.PATH_VERSION_RES -> {
                     val raw = String(event.data, Charsets.UTF_8).split("|")
-                    if (raw.size >= 2) watchInstalledVer = "Installed on watch: ${raw[0]} (${raw[1]})"
+                    if (raw.size >= 2) {
+                        watchInstalledVer = "Installed on watch: ${raw[0]} (${raw[1]})"
+                        val apkName = updateState.watchApkName ?: ""
+                        val tag = updateState.latestTag ?: ""
+                        if (watchPushBusy && !WatchUpdatePusher.transferInFlight &&
+                            watchUpdateStatus.startsWith("APK sent") &&
+                            (apkName.isNotEmpty() || tag.isNotEmpty()) &&
+                            !AppUpdater.isNewerRelease(raw[0], apkName, tag)
+                        ) {
+                            watchPushBusy = false
+                            watchPushProgress = null
+                            watchUpdateStatus = "Watch updated to ${raw[0]}!"
+                        }
+                    }
                 }
                 WatchUpdatePusher.PATH_UPDATE_STATUS -> {
                     val msg = String(event.data, Charsets.UTF_8)
-                    watchUpdateStatus = msg
-                    if (msg.contains("updated", true) || msg.contains("blocked", true) ||
-                        msg.contains("Confirm", true) || msg.contains("Allow", true) ||
-                        msg.contains("error", true) || msg.contains("failed", true) ||
-                        msg.contains("incomplete", true)
-                    ) {
-                        watchPushBusy = false
-                        watchPushProgress = null
-                        WatchUpdatePusher.requestWatchVersion(this)
-                    }
+                    WatchUpdatePusher.recordWatchStatus(this, msg)
+                    applyWatchUpdateStatus(msg)
                 }
             }
         }
@@ -314,9 +335,20 @@ class MainActivity : ComponentActivity() {
         TamaPokeEngine.resume()
         PhoneNotificationScheduler.cancelAll(this, false)
         val filter = IntentFilter(PhoneWearSyncClient.ACTION_SAVE_SYNCED)
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(syncReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else registerReceiver(syncReceiver, filter)
+        val statusFilter = IntentFilter(WatchUpdatePusher.ACTION_WATCH_UPDATE_STATUS)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(syncReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            registerReceiver(watchStatusReceiver, statusFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(syncReceiver, filter)
+            registerReceiver(watchStatusReceiver, statusFilter)
+        }
         Wearable.getMessageClient(this).addListener(wearMsgListener)
+        if (WatchUpdatePusher.lastStatusAtMs >= WatchUpdatePusher.pushStartedAtMs &&
+            WatchUpdatePusher.lastStatusMsg.isNotEmpty()
+        ) {
+            applyWatchUpdateStatus(WatchUpdatePusher.lastStatusMsg)
+        }
         WatchUpdatePusher.requestWatchVersion(this)
         PhoneWearSyncClient.checkWatchStatus(this) { watchStatus = it }
         PhoneWearSyncClient.pullLatest(this) { merged ->
@@ -334,6 +366,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         stepTracker.stop()
         Wearable.getMessageClient(this).removeListener(wearMsgListener)
+        try { unregisterReceiver(watchStatusReceiver) } catch (_: IllegalArgumentException) {}
         try { unregisterReceiver(syncReceiver) } catch (_: IllegalArgumentException) {}
         TamaPokeEngine.pause()
         refreshSnapshot()

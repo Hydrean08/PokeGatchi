@@ -186,7 +186,11 @@ fun SettingsScreen(
                     Text(watchInstalledVer, fontSize = 12.sp, color = TamaColors.InkMuted)
                 }
                 if (watchUpdateStatus.isNotEmpty()) {
-                    val wCol = if (watchUpdateStatus.contains("blocked", true) || watchUpdateStatus.contains("error", true) || watchUpdateStatus.contains("failed", true)) TamaColors.CrimsonBad else TamaColors.CobaltBlue
+                    val wCol = when {
+                        watchUpdateStatus.contains("updated", true) -> TamaColors.EmeraldOk
+                        watchUpdateStatus.contains("blocked", true) || watchUpdateStatus.contains("error", true) || watchUpdateStatus.contains("failed", true) -> TamaColors.CrimsonBad
+                        else -> TamaColors.CobaltBlue
+                    }
                     Text(watchUpdateStatus, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = wCol)
                 }
                 if (watchPushBusy) {
