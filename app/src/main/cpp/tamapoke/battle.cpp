@@ -3,6 +3,7 @@
 #include "audio.h"
 #include "dex.h"
 #include "pet.h"
+#include "sdmon_asset_wear.h"
 #include "types_gen1.h"
 
 #include <algorithm>
@@ -15,7 +16,9 @@ constexpr uint8_t MAX_CHARGES = 3;
 constexpr uint8_t BOSS_INTERVAL = 5;
 
 constexpr int16_t BOSS_POOL[] = {
-    3, 6, 9, 59, 65, 68, 94, 130, 131, 135, 143, 144, 145, 146, 149, 150
+    3, 6, 9, 59, 65, 68, 94, 130, 131, 135, 143, 144, 145, 146, 149, 150,
+    154, 157, 160, 181, 196, 212, 248, 249, 250,
+    254, 257, 260, 282, 306, 330, 350, 373, 376, 382, 383, 384
 };
 
 constexpr KantoGym KANTO_GYMS[KANTO_GYM_COUNT] = {
@@ -27,7 +30,29 @@ constexpr KantoGym KANTO_GYMS[KANTO_GYM_COUNT] = {
     { "SABRINA",  "Marsh",    65,  43 },
     { "BLAINE",   "Volcano",  59,  47 },
     { "GIOVANNI", "Earth",    112, 50 },
+    { "FALKNER",  "Zephyr",   164, 15 },
+    { "BUGSY",    "Hive",     212, 20 },
+    { "WHITNEY",  "Plain",    241, 24 },
+    { "MORTY",    "Fog",      94,  28 },
+    { "CHUCK",    "Storm",    62,  33 },
+    { "JASMINE",  "Mineral",  208, 38 },
+    { "PRYCE",    "Glacier",  221, 42 },
+    { "CLAIR",    "Rising",   230, 48 },
+    { "ROXANNE",  "Stone",    299, 16 },
+    { "BRAWLY",   "Knuckle",  297, 21 },
+    { "WATTSON",  "Dynamo",   310, 26 },
+    { "FLANNERY", "Heat",     324, 31 },
+    { "NORMAN",   "Balance",  289, 36 },
+    { "WINONA",   "Feather",  334, 40 },
+    { "LIZA",     "Mind",     338, 45 },
+    { "WALLACE",  "Rain",     350, 52 },
 };
+
+static bool regionAllowedForMask(int16_t d, uint8_t mask) {
+  if (d <= 151) return true;
+  if (d <= 251) return (mask & 2) != 0;
+  return (mask & 4) != 0;
+}
 
 uint16_t calcMaxHp(int16_t speciesId, uint16_t level) {
   const DexEntry &d = DEX_TBL[speciesId];
@@ -35,13 +60,19 @@ uint16_t calcMaxHp(int16_t speciesId, uint16_t level) {
 }
 
 int16_t pickFoeSpecies(uint16_t playerLevel, bool isBoss, int16_t avoidDex) {
+  uint8_t mask = wearInstalledRegionsMask();
   if (isBoss) {
     constexpr int count = static_cast<int>(sizeof(BOSS_POOL) / sizeof(BOSS_POOL[0]));
-    return BOSS_POOL[random(count)];
+    for (int t = 0; t < 16; t++) {
+      int16_t cand = BOSS_POOL[random(count)];
+      if (regionAllowedForMask(cand, mask)) return cand;
+    }
+    return BOSS_POOL[random(16)];
   }
-  for (int tries = 0; tries < 24; tries++) {
-    int16_t dex = static_cast<int16_t>(1 + random(DEX_COUNT));
-    if (dex == avoidDex) continue;
+  int16_t maxDex = (mask & 4) ? 386 : ((mask & 2) ? 251 : 151);
+  for (int tries = 0; tries < 32; tries++) {
+    int16_t dex = static_cast<int16_t>(1 + random(maxDex));
+    if (!regionAllowedForMask(dex, mask) || dex == avoidDex) continue;
     const DexEntry &d = DEX_TBL[dex];
     if (d.rarity == R_LEGENDARIO && playerLevel < 25) continue;
     if (playerLevel < 14 && d.evolvesTo == 0 && d.bAtk + d.bDef + d.bHp > 210) continue;

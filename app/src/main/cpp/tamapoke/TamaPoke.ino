@@ -916,8 +916,8 @@ void handleSerial() {
     delay(100);
     ESP.restart();
   } else if (line == "REG") {
-    Serial.printf("pokedex %u/151:", pet.registeredCount());
-    for (int i = 1; i <= 151; i++)
+    Serial.printf("pokedex %u/%d:", pet.registeredCount(), DEX_COUNT);
+    for (int i = 1; i <= DEX_COUNT; i++)
       if (pet.isRegistered(i)) Serial.printf(" %d", i);
     Serial.println();
     Serial.println("DONE");
@@ -1200,7 +1200,8 @@ void onSwipe(int dir) {
     galleryPmd.unload();
     return;
   }
-  if (np > 9) np = 9;
+  int maxP = (DEX_COUNT - 1) / 16;
+  if (np > maxP) np = maxP;
   if (np != galleryPage) {
     galleryPage = np;
     galleryDirty = true;
@@ -1310,6 +1311,11 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
   if (pet.isEgg()) {
+    if (!pet.awaitingStarter() && y >= 374 && y <= 416) {
+      pet.setEggRegion((pet.eggRegion + 1) % 4);
+      sfxPlay(SFX_TAP);
+      return;
+    }
     pet.eggTap();
     sfxPlay(SFX_TAP);
     return;
@@ -1879,8 +1885,18 @@ bool render() {
     gfx->fillRect(0, 312, LCD_WIDTH, LCD_HEIGHT - 312, gNight ? UI_BG_NIGHT : UI_BG_DAY);
     gfx->setTextColor(inkColor());
     setSize(2);
-    setCur(centerX(reg, 2), 348);
+    setCur(centerX(reg, 2), 342);
     printT(reg);
+    if (!pet.awaitingStarter()) {
+      static const char *const REG_NAMES[4] = { "KANTO", "JOHTO", "HOENN", "ALL" };
+      char rb[20];
+      snprintf(rb, sizeof(rb), "EGG: %s", REG_NAMES[pet.eggRegion & 3]);
+      gfx->fillRoundRect(CX - 84, 376, 168, 30, 10, 0x4C98);
+      gfx->setTextColor(UI_WHITE);
+      setSize(2);
+      setCur(centerX(rb, 2), 384);
+      printT(rb);
+    }
   } else {
     const DexEntry &d = DEX_TBL[pet.speciesId];
     char name[28];
@@ -2861,6 +2877,7 @@ void renderCardProfile() {
 
   // retrato grande animado
   if (pmd.loaded) drawPmdAct(PMD_IDLE, CX, 206, millis(), true, false, 4);
+  else if (const uint8_t *t = thumbs.get(pet.speciesId)) drawThumb(t, CX - 60, 102, 3, false);
 
   // racha con llama
   int sx = 138 + UI_DX, sy = 224;
@@ -2901,7 +2918,7 @@ void renderCardProfile() {
 }
 
 int8_t nextKantoGym() {
-  for (int8_t i = 0; i < 8; i++) {
+  for (int8_t i = 0; i < 24; i++) {
     if (!(pet.gymBadges & (1u << i))) return i;
   }
   return 0;
@@ -2915,9 +2932,9 @@ void renderCardStats() {
   printT(T(S_BATTLE));
 
   int badgeCnt = 0;
-  for (int i = 0; i < 8; i++) if (pet.gymBadges & (1u << i)) badgeCnt++;
+  for (int i = 0; i < 24; i++) if (pet.gymBadges & (1u << i)) badgeCnt++;
   char rec[36];
-  snprintf(rec, sizeof(rec), "Wins:%u  Badges:%d/8", pet.battleWins, badgeCnt);
+  snprintf(rec, sizeof(rec), "Wins:%u  Badges:%d/24", pet.battleWins, badgeCnt);
   gfx->setTextColor(UI_TRACK);
   setSize(2);
   setCur(centerX(rec, 2), 80);
@@ -3235,7 +3252,7 @@ void renderGallery() {
   for (int r = 0; r < 4; r++) {
     for (int c = 0; c < 4; c++) {
       int16_t dex = galleryPage * 16 + r * 4 + c + 1;
-      if (dex > 151) break;
+      if (dex > DEX_COUNT) break;
       int x = GAL_X + c * GAL_CELL, y = GAL_Y + r * GAL_CELL;
       const uint8_t *t = thumbs.get(dex);
       if (t) {
@@ -3262,11 +3279,14 @@ void renderGallery() {
       }
     }
   }
-  // puntos de pagina
-  for (int i = 0; i < 10; i++) {
-    if (i == galleryPage) gfx->fillCircle(170 + UI_DX + i * 14, 436, 4, UI_INK);
-    else gfx->drawCircle(170 + UI_DX + i * 14, 436, 3, UI_INK);
-  }
+  // indicador de pagina
+  int totalP = (DEX_COUNT - 1) / 16 + 1;
+  char pbuf[16];
+  snprintf(pbuf, sizeof(pbuf), "PG %d/%d", galleryPage + 1, totalP);
+  gfx->setTextColor(UI_INK);
+  setSize(2);
+  setCur(centerX(pbuf, 2), 428);
+  printT(pbuf);
   flushUI();
 }
 
@@ -3292,7 +3312,7 @@ void galleryTap(int16_t x, int16_t y) {
   int c = (x - GAL_X) / GAL_CELL, r = (y - GAL_Y) / GAL_CELL;
   if (c > 3 || r > 3) return;
   int16_t dex = galleryPage * 16 + r * 4 + c + 1;
-  if (dex > 151) return;
+  if (dex > DEX_COUNT) return;
   galleryDetail = dex;
   galleryPmd.load(dex, pet.isShinyRegistered(dex));
 }
@@ -3605,6 +3625,11 @@ void drawPet() {
   }
   int fi = flashIdxForDex(pet.speciesId);
   if (fi < 0) {
+    if (const uint8_t *t = thumbs.get(pet.speciesId)) {
+      drawThumb(t, CX - 60, PET_GROUND - 120, 3, false);
+      if (pet.showHeart()) drawMap(SPR_HEART, 32, CX + 40, PET_GROUND - 160, 2, false);
+      return;
+    }
     // sin SD y sin sprite de flash: aviso claro de que faltan sprites
     gfx->setTextColor(inkColor());
     setSize(6);

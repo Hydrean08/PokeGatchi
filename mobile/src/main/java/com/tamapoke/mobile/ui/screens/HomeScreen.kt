@@ -80,6 +80,22 @@ fun HomeScreen(pet: PetSnapshot, onRefresh: () -> Unit) {
             onSleep = { TamaPokeEngine.toggleSleep(); onRefresh() },
             onClean = { bathStartMs = System.currentTimeMillis(); TamaPokeEngine.clean(); onRefresh() },
         )
+        if (pet.isEgg && !pet.awaitingStarter) {
+            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Egg Hatch Region", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TamaColors.InkDark)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Kanto", "Johto", "Hoenn", "All").forEachIndexed { idx, lbl ->
+                            FilterChip(
+                                selected = pet.eggRegion == idx,
+                                onClick = { TamaPokeEngine.setEggRegion(idx); onRefresh() },
+                                label = { Text(lbl, fontSize = 11.sp) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
         if (!pet.isEgg) CompanionDetailsCard(
             pet = pet,
             onOpenBox = { showBox = true },

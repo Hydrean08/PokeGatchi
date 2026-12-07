@@ -54,6 +54,7 @@ import com.tamapoke.mobile.platform.AppUpdateState
 import com.tamapoke.mobile.platform.AppUpdater
 import com.tamapoke.mobile.platform.PhoneNotificationScheduler
 import com.tamapoke.mobile.platform.PhoneWearSyncClient
+import com.tamapoke.mobile.platform.RegionPackManager
 import com.tamapoke.mobile.platform.StepTracker
 import com.tamapoke.mobile.platform.TamaPokeWidgetProvider
 import com.tamapoke.mobile.platform.UpdatePhase
@@ -93,6 +94,9 @@ class MainActivity : ComponentActivity() {
     private var weatherCity by mutableStateOf("")
     private var weatherStatus by mutableStateOf("Not configured")
     private var weatherBusy by mutableStateOf(false)
+    private var packStatus by mutableStateOf("")
+    private var packProgress by mutableStateOf<Float?>(null)
+    private var packBusy by mutableStateOf(false)
     private var activeSprite by mutableStateOf<Bitmap?>(null)
     private var foeSprite by mutableStateOf<Bitmap?>(null)
     private var selectedTab by mutableIntStateOf(0)
@@ -304,6 +308,27 @@ class MainActivity : ComponentActivity() {
                         weatherCity = weatherCity,
                         weatherStatus = weatherStatus,
                         weatherBusy = weatherBusy,
+                        packStatus = packStatus,
+                        packProgress = packProgress,
+                        packBusy = packBusy,
+                        onInstallPack = { slug ->
+                            packBusy = true
+                            RegionPackManager.installOnPhone(
+                                this@MainActivity, slug,
+                                onStatus = { packStatus = it },
+                                onProgress = { packProgress = it },
+                                onDone = { _, msg -> packBusy = false; packProgress = null; packStatus = msg; refreshSnapshot() },
+                            )
+                        },
+                        onPushPackToWatch = { slug ->
+                            packBusy = true
+                            RegionPackManager.pushToWatch(
+                                this@MainActivity, slug,
+                                onStatus = { packStatus = it },
+                                onProgress = { packProgress = it },
+                                onDone = { _, msg -> packBusy = false; packProgress = null; packStatus = msg },
+                            )
+                        },
                         onSetWeatherCity = { q ->
                             weatherBusy = true
                             WeatherFetcher.setCityAndFetch(this@MainActivity, q) { _, msg ->

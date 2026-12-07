@@ -26,7 +26,7 @@ fun TrainerProfileSheet(
     onDismiss: () -> Unit,
 ) {
     val unlockedCount = Integer.bitCount(pet.trainerMedals and 0x3FFFFFFF)
-    val badgeCount = Integer.bitCount(pet.gymBadges and 0xFF)
+    val badgeCount = Integer.bitCount(pet.gymBadges and 0xFFFFFF)
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = TamaColors.CreamBg) {
         Column(
             modifier = Modifier.fillMaxWidth().heightIn(max = 580.dp).padding(horizontal = 20.dp, vertical = 12.dp),
@@ -37,7 +37,7 @@ fun TrainerProfileSheet(
                 Text("$unlockedCount/30 Medals", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TamaColors.EmeraldOk)
             }
             Text(
-                "Wins: ${pet.battleWins} • Caught: ${pet.catchCount} • Badges: $badgeCount/8 • Farewells: ${pet.farewellCount}",
+                "Wins: ${pet.battleWins} • Caught: ${pet.catchCount} • Badges: $badgeCount/24 • Farewells: ${pet.farewellCount}",
                 fontSize = 12.sp, color = TamaColors.InkMuted,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

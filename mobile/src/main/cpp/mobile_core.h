@@ -47,6 +47,7 @@ void mobileAddSteps(uint32_t delta);
 void mobileSetAudio(bool enabled, uint8_t volume);
 void mobileSetLang(uint8_t lang);
 void mobileSetWeather(uint8_t kind, int16_t tempF, uint16_t sunriseMin, uint16_t sunsetMin, uint32_t epochSec);
+void mobileSetEggRegion(uint8_t region);
 void mobileGetNotifSchedule(int32_t out[6]);
 
 bool mobileStartBattle();
@@ -61,9 +62,9 @@ bool mobileMergeRemoteSave(const uint8_t *data, size_t len, bool remoteIsNewer);
 uint64_t mobileGetMutatedMs();
 void mobileReloadFromDisk();
 
-void mobileFillPetState(int32_t out[60]);
+void mobileFillPetState(int32_t out[62]);
 void mobileFillBattleState(int32_t out[26]);
-void mobileFillDexSummary(int32_t out[151]);
+void mobileFillDexSummary(int32_t out[386]);
 void mobileFillDexDetail(int16_t dex, int32_t out[12]);
 
 const char *mobilePetDisplayName();

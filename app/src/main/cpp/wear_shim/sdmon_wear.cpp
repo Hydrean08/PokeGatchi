@@ -19,32 +19,10 @@ namespace {
 AAssetManager *gAssetMgr = nullptr;
 #endif
 std::string gAssetsDir;
-}  // namespace
+std::string gExtFilesDir;
 
-uint8_t *wearReadAssetBlob(const char *relPath, uint32_t minBytes, uint32_t maxBytes, uint32_t *outSize) {
-  *outSize = 0;
-#ifdef __ANDROID__
-  if (gAssetMgr) {
-    AAsset *asset = AAssetManager_open(gAssetMgr, relPath, AASSET_MODE_BUFFER);
-    if (!asset) return nullptr;
-    off_t len = AAsset_getLength(asset);
-    if (len < static_cast<off_t>(minBytes) || len > static_cast<off_t>(maxBytes)) {
-      AAsset_close(asset);
-      return nullptr;
-    }
-    auto *buf = static_cast<uint8_t *>(std::malloc(static_cast<size_t>(len)));
-    if (!buf || AAsset_read(asset, buf, static_cast<size_t>(len)) != len) {
-      std::free(buf);
-      AAsset_close(asset);
-      return nullptr;
-    }
-    AAsset_close(asset);
-    *outSize = static_cast<uint32_t>(len);
-    return buf;
-  }
-#endif
-  if (gAssetsDir.empty()) return nullptr;
-  FILE *f = std::fopen((gAssetsDir + "/" + relPath).c_str(), "rb");
+uint8_t *readFileBlob(const std::string &path, uint32_t minBytes, uint32_t maxBytes, uint32_t *outSize) {
+  FILE *f = std::fopen(path.c_str(), "rb");
   if (!f) return nullptr;
   if (std::fseek(f, 0, SEEK_END) != 0) { std::fclose(f); return nullptr; }
   long len = std::ftell(f);
@@ -64,10 +42,67 @@ uint8_t *wearReadAssetBlob(const char *relPath, uint32_t minBytes, uint32_t maxB
   return buf;
 }
 
+bool hasBlob(const char *relPath) {
+  if (!gExtFilesDir.empty()) {
+    FILE *f = std::fopen((gExtFilesDir + "/" + relPath).c_str(), "rb");
+    if (f) { std::fclose(f); return true; }
+  }
+#ifdef __ANDROID__
+  if (gAssetMgr) {
+    AAsset *a = AAssetManager_open(gAssetMgr, relPath, AASSET_MODE_BUFFER);
+    if (a) { AAsset_close(a); return true; }
+  }
+#endif
+  if (!gAssetsDir.empty()) {
+    FILE *f = std::fopen((gAssetsDir + "/" + relPath).c_str(), "rb");
+    if (f) { std::fclose(f); return true; }
+  }
+  return false;
+}
+}  // namespace
+
+uint8_t *wearReadAssetBlob(const char *relPath, uint32_t minBytes, uint32_t maxBytes, uint32_t *outSize) {
+  *outSize = 0;
+  if (!gExtFilesDir.empty()) {
+    if (uint8_t *ext = readFileBlob(gExtFilesDir + "/" + relPath, minBytes, maxBytes, outSize)) return ext;
+  }
+#ifdef __ANDROID__
+  if (gAssetMgr) {
+    AAsset *asset = AAssetManager_open(gAssetMgr, relPath, AASSET_MODE_BUFFER);
+    if (!asset) goto fallback_dir;
+    off_t len = AAsset_getLength(asset);
+    if (len < static_cast<off_t>(minBytes) || len > static_cast<off_t>(maxBytes)) {
+      AAsset_close(asset);
+      goto fallback_dir;
+    }
+    auto *buf = static_cast<uint8_t *>(std::malloc(static_cast<size_t>(len)));
+    if (!buf || AAsset_read(asset, buf, static_cast<size_t>(len)) != len) {
+      std::free(buf);
+      AAsset_close(asset);
+      goto fallback_dir;
+    }
+    AAsset_close(asset);
+    *outSize = static_cast<uint32_t>(len);
+    return buf;
+  }
+fallback_dir:
+#endif
+  if (gAssetsDir.empty()) return nullptr;
+  return readFileBlob(gAssetsDir + "/" + relPath, minBytes, maxBytes, outSize);
+}
+
 #ifdef __ANDROID__
 void wearSetAssetManager(AAssetManager *mgr) { gAssetMgr = mgr; }
 #endif
 void wearSetAssetsDir(const char *dirPath) { gAssetsDir = dirPath ? dirPath : ""; }
+void wearSetExternalFilesDir(const char *dirPath) { gExtFilesDir = dirPath ? dirPath : ""; }
+
+uint8_t wearInstalledRegionsMask() {
+  uint8_t mask = 1;
+  if (hasBlob("mons/p152.bin")) mask |= 2;
+  if (hasBlob("mons/p252.bin")) mask |= 4;
+  return mask;
+}
 
 bool sdBegin() {
 #ifdef __ANDROID__
@@ -80,7 +115,7 @@ bool sdBegin() {
 
 bool sdSerialCommand(const String &) { return false; }
 
-bool PmdMon::load(uint8_t dexNum, bool shiny) {
+bool PmdMon::load(uint16_t dexNum, bool shiny) {
   unload();
   if (!sdReady) return false;
   char path[32];

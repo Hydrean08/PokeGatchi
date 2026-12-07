@@ -186,6 +186,9 @@ JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeSetW
       static_cast<uint16_t>(sunsetMin < 0 ? 1140 : sunsetMin),
       static_cast<uint32_t>(epochSec < 0 ? 0 : epochSec));
 }
+JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeSetEggRegion(JNIEnv *, jobject, jint region) {
+  mobileSetEggRegion(static_cast<uint8_t>(region < 0 ? 0 : region));
+}
 JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeStartBattle(JNIEnv *, jobject) {
   return mobileStartBattle() ? JNI_TRUE : JNI_FALSE;
 }
@@ -211,10 +214,10 @@ JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativ
 }
 
 JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetPetState(JNIEnv *env, jobject) {
-  int32_t buf[60];
+  int32_t buf[62];
   mobileFillPetState(buf);
-  jintArray arr = env->NewIntArray(60);
-  if (arr) env->SetIntArrayRegion(arr, 0, 60, buf);
+  jintArray arr = env->NewIntArray(62);
+  if (arr) env->SetIntArrayRegion(arr, 0, 62, buf);
   return arr;
 }
 
@@ -227,10 +230,10 @@ JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativ
 }
 
 JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetDexSummary(JNIEnv *env, jobject) {
-  int32_t buf[151];
+  int32_t buf[386];
   mobileFillDexSummary(buf);
-  jintArray arr = env->NewIntArray(151);
-  if (arr) env->SetIntArrayRegion(arr, 0, 151, buf);
+  jintArray arr = env->NewIntArray(386);
+  if (arr) env->SetIntArrayRegion(arr, 0, 386, buf);
   return arr;
 }
 

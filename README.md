@@ -1,8 +1,8 @@
 # PokeGatchi for Wear OS & Android Phone
 
-Standalone Wear OS & Android Phone virtual-pet companion based on **[socquique/TamaPoke](https://github.com/socquique/TamaPoke)** — raise, evolve, and battle all 151 Gen-1 Pokémon (plus shinies) on your Wear OS smartwatch or Android phone.
+Standalone Wear OS & Android Phone virtual-pet companion based on **[socquique/TamaPoke](https://github.com/socquique/TamaPoke)** — raise, evolve, catch, trade, and battle **386 Pokémon across Kanto, Johto, and Hoenn** (plus shinies) on your Wear OS smartwatch or Android phone.
 
-Runs the original C++17 game engine, all 151 + shiny animated sprites from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab), 9 languages, Gen-1 type-matchup battles, and 16 kHz square-wave sound synth natively via Android NDK.
+Runs the C++17 game engine, bundled Kanto + optional Johto/Hoenn animated sprite packs from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab), 9 languages, 18-type matchup battles & 24 League Gyms, 2-player LAN/Bluetooth battles & trading, live weather/seasonal holidays, and 16 kHz square-wave sound synth natively via Android NDK.
 
 - **Wear OS (`:app`):** Tested on Samsung Galaxy Watch 7 (44mm, Wear OS 6 / Android 16) · Wear OS 3.0+ (`minSdk 30`)
 - **Android Phone (`:mobile`):** Full portrait Jetpack Compose UI, Home Screen Widget, Wear Data Layer watch sync, and 2-player LAN / Bluetooth battles · Android 8.0+ (`minSdk 26`)
@@ -16,10 +16,10 @@ Runs the original C++17 game engine, all 151 + shiny animated sprites from [PMD 
 3. **Home Screen Widget:** Long-press your phone home screen → **Widgets** → **PokeGatchi Partner** to display your Pokémon's sprite, level, status bar, and daily steps.
 
 ### Phone App Features
-- **Home:** Real-time day/night & biome habitat with clouds/sun/moon/snow/waves, autonomous walking & posing partner, bath bubble & evolution FX, pixel poop cleanup, tap-to-pet / hatch eggs, Hunger/Joy/Energy/Hygiene meters, Feed (3 berries + candy), Play (Quick Play, watch-accurate physics Ball Juggle minigame with your Pokémon chasing underneath, 10s swinging Punching Bag strength trainer), Sleep, Level/Evo progress, Medals, and Rename.
-- **Battle (Solo & Link):** Full Gen-1 type-matchup arena (`0×`/`0.5×`/`1×`/`2×`/`4×`, `1.5×` STAB, live type hints, Boss challengers every 5-win streak), plus **LAN Wi-Fi** (mDNS discovery + TCP) and **Bluetooth** 2-player turn-based link battles.
-- **Pokédex:** Filterable 151-Pokémon grid with cached pixel-art thumbnails, silhouettes, detail stats, and shiny toggle.
-- **Settings, Watch Sync & App Updater:** Hardware Step Counter toggle, scheduled Care/Evolution Alerts toggle, 3-level Sound synth, 9 languages, automatic **Wear Data Layer** sync (`Sync Now` / `Check Watch`), and Prism/Arion-style **App Update** checker with Settings badge, notification when a new release drops, and in-app APK download & installer.
+- **Home, Weather & Holidays:** Real-time day/night & sunrise/sunset habitat synced with Open-Meteo **Live Weather** (rain/snow/fog/thunderstorms, temperature badge, type weather moods), **Seasonal Holidays** (8 calendar events), tap-to-sweep poop with broom FX, Egg Region Picker (`Kanto`/`Johto`/`Hoenn`/`All`), Daily Step Goals (`500`/`2K`/`5K`), **Memory Match** + Ball Juggle + Punching Bag minigames, **Pokémon Box (36 slots)** with 3-day Farewell archiving & partner swap, and **Trainer Profile (30 Medals & 24 Badges)**.
+- **Battle, Catch & Link Trade:** 18-type matchup arena (`Dark`/`Steel`/`Fairy` included), Wild Battle **Catch to Box**, **24 League Gyms** (Kanto, Johto, Hoenn), plus **LAN Wi-Fi** and **Bluetooth** 2-player link battles and **2-Player Link Trading**.
+- **Pokédex (386 Species):** Filterable Kanto/Johto/Hoenn grid with Up to 3 **Favorite** eggshelf pins, thumbnails, silhouettes, stats, and shiny toggle.
+- **Settings, Region Packs & Watch Sync:** Live Weather city picker, on-demand **Johto & Hoenn Sprite Pack** downloads + Wear transfer to Watch, Step Counter, Care Alerts, Sound, 9 languages, Wear Data Layer sync, and in-app Phone & Watch APK updates.
 
 ---
 

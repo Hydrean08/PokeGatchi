@@ -107,6 +107,9 @@ void renderBattle() {
   if (battleFoePmd.loaded) {
     drawPmdActM(battleFoePmd, battleSpriteAct(battleFoePmd, battle.foeAnimAtk, battle.foeAnimHurt),
                 fx, 200, now, true, false, 3);
+  } else {
+    const uint8_t *ft = thumbs.get(battle.foe.speciesId);
+    if (ft) drawThumb(ft, fx - 40, 120, 2, false);
   }
 
   const char *pName = pet.nick[0] ? pet.nick : dexName(battle.player.speciesId);

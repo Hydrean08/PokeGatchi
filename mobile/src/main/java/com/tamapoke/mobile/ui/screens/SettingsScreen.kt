@@ -55,6 +55,11 @@ fun SettingsScreen(
     weatherCity: String,
     weatherStatus: String,
     weatherBusy: Boolean,
+    packStatus: String,
+    packProgress: Float?,
+    packBusy: Boolean,
+    onInstallPack: (String) -> Unit,
+    onPushPackToWatch: (String) -> Unit,
     onSetWeatherCity: (String) -> Unit,
     onToggleSteps: (Boolean) -> Unit,
     onToggleNotifs: (Boolean) -> Unit,
@@ -169,6 +174,28 @@ fun SettingsScreen(
                     Text(if (weatherBusy) "Fetching Weather…" else "Set & Refresh Weather", fontWeight = FontWeight.Bold)
                 }
                 Text("Syncs real sky, temperature, and type weather moods to your Watch.", fontSize = 11.sp, color = TamaColors.InkMuted)
+            }
+        }
+
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
+            val hasJohto = (pet.installedRegionsMask and 2) != 0
+            val hasHoenn = (pet.installedRegionsMask and 4) != 0
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Region Sprite Packs (386 Pokémon)", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TamaColors.InkDark)
+                Text("Kanto (#1-151): Bundled • Johto (#152-251): ${if (hasJohto) "Installed" else "Not installed"} • Hoenn (#252-386): ${if (hasHoenn) "Installed" else "Not installed"}", fontSize = 11.sp, color = TamaColors.InkMuted)
+                if (packStatus.isNotEmpty()) Text(packStatus, fontSize = 12.sp, color = TamaColors.CobaltBlue, fontWeight = FontWeight.SemiBold)
+                if (packBusy) {
+                    if (packProgress != null) LinearProgressIndicator(progress = { packProgress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = TamaColors.CobaltBlue, trackColor = TamaColors.TrackBeige)
+                    else LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = TamaColors.CobaltBlue, trackColor = TamaColors.TrackBeige)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onInstallPack("johto") }, enabled = !packBusy, modifier = Modifier.weight(1f)) { Text(if (hasJohto) "Reinstall Johto" else "Get Johto (28MB)", fontSize = 11.sp) }
+                    Button(onClick = { onPushPackToWatch("johto") }, enabled = !packBusy, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = TamaColors.CobaltBlue)) { Text("Send Johto→Watch", fontSize = 11.sp) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onInstallPack("hoenn") }, enabled = !packBusy, modifier = Modifier.weight(1f)) { Text(if (hasHoenn) "Reinstall Hoenn" else "Get Hoenn (39MB)", fontSize = 11.sp) }
+                    Button(onClick = { onPushPackToWatch("hoenn") }, enabled = !packBusy, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = TamaColors.CobaltBlue)) { Text("Send Hoenn→Watch", fontSize = 11.sp) }
+                }
             }
         }
 

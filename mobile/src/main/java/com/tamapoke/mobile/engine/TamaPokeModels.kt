@@ -17,7 +17,10 @@ enum class PokeTypeUi(val label: String, val moveName: String, val color: Color)
     BUG("BUG", "STING", Color(0xFF8DA626)),
     ROCK("ROCK", "SLIDE", Color(0xFFA48C44)),
     GHOST("GHST", "SHADOW", Color(0xFF6B5391)),
-    DRAGON("DRGN", "CLAW", Color(0xFF624CE8));
+    DRAGON("DRGN", "CLAW", Color(0xFF624CE8)),
+    DARK("DARK", "BITE", Color(0xFF5A4A3D)),
+    STEEL("STEL", "IRON", Color(0xFF6E7E8C)),
+    FAIRY("FAIR", "GLEAM", Color(0xFFC4649A));
 
     companion object {
         fun fromId(id: Int): PokeTypeUi? = entries.getOrNull(id)
@@ -67,6 +70,8 @@ data class PetSnapshot(
     val sunsetMin: Int = 1140,
     val weatherMood: Int = 0,
     val holiday: Int = 0,
+    val eggRegion: Int = 0,
+    val installedRegionsMask: Int = 1,
     val eggCracks: Int = 0,
     val eggRarity: Int = 1,
     val ceremony: Int = 0,

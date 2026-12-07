@@ -1,6 +1,7 @@
 #include "pet.h"
 #include "dex.h"
 #include "audio.h"
+#include "sdmon_asset_wear.h"
 #include "types_gen1.h"
 #include <ctime>
 
@@ -21,6 +22,7 @@ void Pet::newEgg() {
   weight = 0;
   speciesId = -1;
   prevSpeciesId = -1;
+  for (int i = 0; i < 4; i++) eggRegionTargets[i] = 0;
   eggTarget = pickEggSpecies();  // especie oculta segun rareza y pokedex
   starterPick = (registeredCount() == 0);  // primera partida: el jugador elige inicial
   // sorteo shiny: 1/48 base, mejor con despedida y con racha/vinculo altos
@@ -209,11 +211,12 @@ void Pet::flushSave() {
 // quedan miembros sin registrar en la linea evolutiva de esta base?
 bool Pet::lineHasUnregistered(int16_t base) const {
   int16_t cur = base;
-  for (int guard = 0; cur >= 1 && cur <= 151 && guard < 6; guard++) {
+  for (int guard = 0; cur >= 1 && cur <= DEX_COUNT && guard < 6; guard++) {
     if (!isRegistered(cur)) return true;
     if (cur == DEX_EEVEE) {
-      for (int16_t b = 134; b <= 136; b++)
-        if (!isRegistered(b)) return true;
+      int ec = (wearInstalledRegionsMask() & 2) ? EEVEE_EVO_COUNT : 3;
+      for (int i = 0; i < ec; i++)
+        if (!isRegistered(EEVEE_EVOS[i])) return true;
       return false;
     }
     cur = DEX_TBL[cur].evolvesTo;
@@ -222,12 +225,14 @@ bool Pet::lineHasUnregistered(int16_t base) const {
 }
 
 uint8_t Pet::eggRarity() const {
-  return (eggTarget >= 1 && eggTarget <= 151) ? DEX_TBL[eggTarget].rarity : R_COMUN;
+  return (eggTarget >= 1 && eggTarget <= DEX_COUNT) ? DEX_TBL[eggTarget].rarity : R_COMUN;
 }
 
 static int16_t baseFormFor(int16_t target) {
   if (target < 1 || target > DEX_COUNT) return 0;
-  if (target >= 134 && target <= 136) return DEX_EEVEE;
+  for (int i = 0; i < EEVEE_EVO_COUNT; i++) {
+    if (target == EEVEE_EVOS[i]) return DEX_EEVEE;
+  }
   for (int16_t d = 1; d <= DEX_COUNT; d++) {
     if (DEX_TBL[d].rarity == R_EVO) continue;
     int16_t cur = d;
@@ -266,26 +271,32 @@ bool Pet::toggleFavorite(int16_t dex) {
   return false;
 }
 
-// elige la especie del huevo: tirada de rareza (mejorada por una despedida
-// completa, castigada por una escapada) y sesgo hacia lineas incompletas
-int16_t Pet::pickEggSpecies() {
-  // primera partida: inicial clasico
-  if (registeredCount() == 0) {
+static bool inEggRegion(int16_t d, uint8_t reg, uint8_t mask) {
+  if (reg == 0) return d >= 1 && d <= 151;
+  if (reg == 1) return d >= 152 && d <= 251;
+  if (reg == 2) return d >= 252 && d <= DEX_COUNT;
+  if (d <= 151) return true;
+  if (d <= 251) return (mask & 2) != 0;
+  return (mask & 4) != 0;
+}
+
+int16_t Pet::pickEggSpeciesForRegion(uint8_t reg) {
+  uint8_t rClamp = reg <= 3 ? reg : 0;
+  if (rClamp == 0 && registeredCount() == 0) {
     return CLASSIC_DEX[random(NUM_CLASSIC_DEX)];
   }
-
+  uint8_t mask = wearInstalledRegionsMask();
   if (lastEnd != CER_RUNAWAY && random(100) < 25) {
     int16_t favCand[MAX_FAV_DEX];
     int fn = 0;
     for (int i = 0; i < MAX_FAV_DEX; i++) {
       int16_t base = baseFormFor(favDex[i]);
-      if (base < 1 || base > DEX_COUNT) continue;
+      if (base < 1 || base > DEX_COUNT || !inEggRegion(base, rClamp, mask)) continue;
       if (DEX_TBL[base].rarity == R_LEGENDARIO && registeredCount() < 25) continue;
       favCand[fn++] = base;
     }
     if (fn > 0) return favCand[random(fn)];
   }
-
   uint8_t tier = R_COMUN;
   if (lastEnd != CER_RUNAWAY) {
     bool blessed = (lastEnd == CER_FAREWELL);
@@ -295,26 +306,41 @@ int16_t Pet::pickEggSpecies() {
     if (r < leg) tier = R_LEGENDARIO;
     else if (r < leg + rare) tier = R_RARO;
   }
-
-  // candidatos del tier con linea incompleta; si no hay, baja de tier;
-  // si la pokedex del tier esta completa, vale cualquiera del tier
   for (int pass = 0; pass < 2; pass++) {
     for (int t = tier; t >= R_COMUN; t--) {
-      int16_t cand[80];
+      int16_t cand[256];
       int n = 0;
-      for (int16_t d = 1; d <= 151 && n < 80; d++) {
-        if (DEX_TBL[d].rarity != t) continue;
+      for (int16_t d = 1; d <= DEX_COUNT && n < 256; d++) {
+        if (!inEggRegion(d, rClamp, mask) || DEX_TBL[d].rarity != t) continue;
         if (pass == 0 && !lineHasUnregistered(d)) continue;
         cand[n++] = d;
       }
       if (n > 0) return cand[random(n)];
     }
   }
-  return CLASSIC_DEX[random(NUM_CLASSIC_DEX)];  // inalcanzable, por si acaso
+  return rClamp == 1 ? 152 : (rClamp == 2 ? 252 : CLASSIC_DEX[random(NUM_CLASSIC_DEX)]);
+}
+
+int16_t Pet::pickEggSpecies() {
+  int16_t picked = pickEggSpeciesForRegion(eggRegion);
+  if (eggRegion <= 3) eggRegionTargets[eggRegion] = picked;
+  return picked;
+}
+
+void Pet::setEggRegion(uint8_t reg) {
+  uint8_t next = reg <= 3 ? reg : 0;
+  eggRegion = next;
+  if (isEgg() && !starterPick) {
+    if (eggRegionTargets[next] < 1 || eggRegionTargets[next] > DEX_COUNT) {
+      eggRegionTargets[next] = pickEggSpeciesForRegion(next);
+    }
+    eggTarget = eggRegionTargets[next];
+  }
+  save();
 }
 
 void Pet::registerSpecies(int16_t dex) {
-  if (dex < 1 || dex > 151) return;
+  if (dex < 1 || dex > DEX_COUNT) return;
   dexReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
   if (shiny) dexShinyReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
   checkTrainerMedals();
@@ -403,7 +429,7 @@ uint16_t Pet::speStat() const {
 
 uint16_t Pet::registeredCount() const {
   uint16_t n = 0;
-  for (int i = 1; i <= 151; i++)
+  for (int i = 1; i <= DEX_COUNT; i++)
     if (isRegistered(i)) n++;
   return n;
 }
@@ -580,7 +606,7 @@ void Pet::checkTrainerMedals() {
   if (reg >= 25) tm |= (1u << 19);
   if (reg >= 50) tm |= (1u << 20);
   if (reg >= 100) tm |= (1u << 21);
-  if (reg >= DEX_COUNT) tm |= (1u << 22);
+  if (reg >= 151) tm |= (1u << 22);
   for (int i = 1; i <= DEX_COUNT; i++) {
     if (isShinyRegistered(i)) { tm |= (1u << 23); break; }
   }
@@ -607,7 +633,7 @@ bool Pet::registerCaughtMon(const BoxMon &mon) {
 }
 
 void Pet::awardGymBadge(int8_t gymIdx) {
-  if (gymIdx < 0 || gymIdx >= 8) return;
+  if (gymIdx < 0 || gymIdx >= 24) return;
   gymBadges |= (1u << gymIdx);
   if (trAtk < 100) trAtk++;
   if (trDef < 100) trDef++;
@@ -731,12 +757,12 @@ void Pet::evolve() {
   prevSpeciesId = speciesId;
   int16_t next = d.evolvesTo;
   if (speciesId == DEX_EEVEE) {
-    // rama de Eevee: prefiere la evolucion que falte en la pokedex
-    int16_t opts[3];
+    int ec = (wearInstalledRegionsMask() & 2) ? EEVEE_EVO_COUNT : 3;
+    int16_t opts[EEVEE_EVO_COUNT];
     int n = 0;
-    for (int16_t b = 134; b <= 136; b++)
-      if (!isRegistered(b)) opts[n++] = b;
-    next = n > 0 ? opts[random(n)] : (int16_t)(134 + random(3));
+    for (int i = 0; i < ec; i++)
+      if (!isRegistered(EEVEE_EVOS[i])) opts[n++] = EEVEE_EVOS[i];
+    next = n > 0 ? opts[random(n)] : EEVEE_EVOS[random(ec)];
   }
   speciesId = next;
   registerSpecies(speciesId);
@@ -1027,6 +1053,7 @@ void Pet::save() {
   prefs.putUInt("age", ageMinutes);
   prefs.putShort("dexn", speciesId);
   prefs.putShort("eggT2", eggTarget);
+  prefs.putUChar("eggr", eggRegion);
   prefs.putUChar("crack", eggTaps);
   prefs.putUChar("mist", careMistakes);
   prefs.putBool("sleep", sleeping);
@@ -1089,23 +1116,26 @@ void Pet::load() {
   shiny = prefs.getBool("shy", false);
   eggShiny = prefs.getBool("eshy", false);
   starterPick = prefs.getBool("stpk", false);
+  std::memset(dexShinyReg, 0, sizeof(dexShinyReg));
   prefs.getBytes("dexsh", dexShinyReg, sizeof(dexShinyReg));
   ageMinutes = prefs.getUInt("age", 0);
   if (prefs.isKey("dexn")) {
     speciesId = prefs.getShort("dexn", -1);
     eggTarget = prefs.getShort("eggT2", 4);
   } else {
-    // migracion desde la version con indices de flash (0-8)
     static const uint8_t OLD2DEX[9] = { 4, 5, 6, 1, 2, 3, 7, 8, 9 };
     int8_t old = prefs.getChar("spec", -1);
     speciesId = (old >= 0 && old < 9) ? OLD2DEX[old] : -1;
     int8_t oldT = prefs.getChar("eggT", 0);
     eggTarget = (oldT >= 0 && oldT < 9) ? OLD2DEX[oldT] : 4;
   }
+  eggRegion = prefs.getUChar("eggr", 0);
+  if (eggRegion > 3) eggRegion = 0;
   eggTaps = prefs.getUChar("crack", 0);
   careMistakes = prefs.getUChar("mist", 0);
   sleeping = prefs.getBool("sleep", false);
   lastEnd = prefs.getUChar("lend", CER_NONE);
+  std::memset(dexReg, 0, sizeof(dexReg));
   prefs.getBytes("dexreg", dexReg, sizeof(dexReg));
   streak = prefs.getUShort("strk", 0);
   bestStreak = prefs.getUShort("bstrk", 0);

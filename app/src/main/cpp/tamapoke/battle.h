@@ -41,7 +41,8 @@ struct KantoGym {
   uint8_t level;
 };
 
-constexpr int KANTO_GYM_COUNT = 8;
+constexpr int KANTO_GYM_COUNT = 24;
+constexpr int TOTAL_GYM_COUNT = 24;
 const KantoGym *getKantoGyms();
 
 struct BattleState {

@@ -10,6 +10,7 @@
 #include "pet.h"
 #include "rtcbat.h"
 #include "sdmon.h"
+#include "sdmon_asset_wear.h"
 #include "types_gen1.h"
 
 #include <algorithm>
@@ -42,7 +43,7 @@ void ensureActiveMon() {
   gShinyFor = gPet.shiny;
   gActivePmd.unload();
   if (gPet.speciesId >= 1 && gPet.speciesId <= DEX_COUNT) {
-    gActivePmd.load(static_cast<uint8_t>(gPet.speciesId), gPet.shiny);
+    gActivePmd.load(static_cast<uint16_t>(gPet.speciesId), gPet.shiny);
   }
 }
 
@@ -69,6 +70,7 @@ void mobileInit(const char *saveDir) {
   if (gInit) return;
   wearClockReset();
   wearPrefsSetDir(saveDir);
+  wearSetExternalFilesDir(saveDir);
   loadLang();
   gPet.begin();
   sdBegin();
@@ -402,6 +404,14 @@ void mobileSetWeather(uint8_t kind, int16_t tempF, uint16_t sunriseMin, uint16_t
   wearPrefsFlush();
 }
 
+void mobileSetEggRegion(uint8_t region) {
+  if (!gInit) return;
+  gPet.setEggRegion(region);
+  markLocalMutation();
+  sfxPlay(SFX_TAP);
+  wearPrefsFlush();
+}
+
 void mobileGetNotifSchedule(int32_t out[6]) {
   if (!out) return;
   for (int i = 0; i < 6; i++) out[i] = -1;
@@ -463,7 +473,7 @@ bool mobileStartGymBattle(int gymIdx) {
   gBattle.startGym(gPet, static_cast<int8_t>(gymIdx), millis());
   if (!gBattle.isOpen()) return false;
   gFoePmd.unload();
-  gFoePmd.load(static_cast<uint8_t>(gBattle.foe.speciesId), false);
+  gFoePmd.load(static_cast<uint16_t>(gBattle.foe.speciesId), false);
   sfxPlay(SFX_TAP);
   return true;
 }
@@ -494,9 +504,9 @@ void mobileCloseBattle() {
   gFoePmd.unload();
 }
 
-void mobileFillPetState(int32_t out[60]) {
+void mobileFillPetState(int32_t out[62]) {
   if (!out) return;
-  std::memset(out, 0, 60 * sizeof(int32_t));
+  std::memset(out, 0, 62 * sizeof(int32_t));
   if (!gInit) return;
 
   out[0] = gPet.speciesId;
@@ -563,6 +573,8 @@ void mobileFillPetState(int32_t out[60]) {
   out[57] = gPet.sunsetMin;
   out[58] = freshW ? gPet.weatherMood() : 0;
   out[59] = Pet::activeHoliday(nowEp);
+  out[60] = gPet.eggRegion;
+  out[61] = wearInstalledRegionsMask();
 }
 
 void mobileFillBattleState(int32_t out[26]) {
@@ -598,7 +610,7 @@ void mobileFillBattleState(int32_t out[26]) {
   out[25] = gBattle.caught ? 1 : 0;
 }
 
-void mobileFillDexSummary(int32_t out[151]) {
+void mobileFillDexSummary(int32_t out[386]) {
   if (!out) return;
   for (int i = 1; i <= DEX_COUNT; i++) {
     int32_t flags = 0;
@@ -606,8 +618,8 @@ void mobileFillDexSummary(int32_t out[151]) {
     if (gPet.isShinyRegistered(i)) flags |= 2;
     if (gPet.isFavorite(i)) flags |= 4;
     TypePair tp = dexTypes(i);
-    flags |= (tp.t1 & 15) << 4;
-    flags |= (tp.t2 & 15) << 8;
+    flags |= (tp.t1 & 31) << 4;
+    flags |= (tp.t2 & 31) << 9;
     out[i - 1] = flags;
   }
 }

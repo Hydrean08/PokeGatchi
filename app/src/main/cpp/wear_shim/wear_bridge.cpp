@@ -4,6 +4,7 @@
 #include "Arduino_GFX_Library.h"
 #include "Preferences.h"
 #include "prefs_sync_merge.h"
+#include "sdmon_asset_wear.h"
 #include "TouchDrvCSTXXX.hpp"
 #include "audio.h"
 #include "rtcbat.h"
@@ -98,6 +99,7 @@ void wearCoreInit(const char *saveDir, const char *assetsDir) {
   wearClockReset();
   wearTouchReset();
   wearPrefsSetDir(saveDir);
+  wearSetExternalFilesDir(saveDir);
   if (assetsDir) {
     extern void wearSetAssetsDir(const char *);
     wearSetAssetsDir(assetsDir);
@@ -241,7 +243,7 @@ void wearCoreGetNotifSnapshot(WearNotifSnapshot *out) {
   out->isEgg = pet.isEgg();
   out->sleeping = pet.sleeping;
   out->isActivePet = !pet.isEgg() && !pet.awaitingStarter() && pet.ceremony == CER_NONE;
-  if (out->isActivePet && pet.speciesId >= 1 && pet.speciesId <= 151) {
+  if (out->isActivePet && pet.speciesId >= 1 && pet.speciesId <= DEX_COUNT) {
     const char *nm = pet.nick[0] ? pet.nick : dexName(pet.speciesId);
     std::strncpy(out->petName, nm, sizeof(out->petName) - 1);
   } else {
@@ -308,7 +310,7 @@ void wearCoreGetComplicationSnapshot(WearComplicationSnapshot *out) {
   if (pet.wantFarewellButton()) flags |= (1 << 5);
   if (gStepsEnabled) flags |= (1 << 6);
 
-  if (!pet.isEgg() && !pet.awaitingStarter() && pet.speciesId >= 1 && pet.speciesId <= 151) {
+  if (!pet.isEgg() && !pet.awaitingStarter() && pet.speciesId >= 1 && pet.speciesId <= DEX_COUNT) {
     const DexEntry &d = DEX_TBL[pet.speciesId];
     if (d.evolvesTo != 0) {
       flags |= (1 << 7);

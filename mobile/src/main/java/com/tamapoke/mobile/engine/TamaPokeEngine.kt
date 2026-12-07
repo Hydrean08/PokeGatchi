@@ -37,6 +37,22 @@ object TamaPokeEngine {
         KantoGymInfo(5, "Sabrina", "Marsh", 65, 43),
         KantoGymInfo(6, "Blaine", "Volcano", 59, 47),
         KantoGymInfo(7, "Giovanni", "Earth", 112, 50),
+        KantoGymInfo(8, "Falkner", "Zephyr", 164, 15),
+        KantoGymInfo(9, "Bugsy", "Hive", 212, 20),
+        KantoGymInfo(10, "Whitney", "Plain", 241, 24),
+        KantoGymInfo(11, "Morty", "Fog", 94, 28),
+        KantoGymInfo(12, "Chuck", "Storm", 62, 33),
+        KantoGymInfo(13, "Jasmine", "Mineral", 208, 38),
+        KantoGymInfo(14, "Pryce", "Glacier", 221, 42),
+        KantoGymInfo(15, "Clair", "Rising", 230, 48),
+        KantoGymInfo(16, "Roxanne", "Stone", 299, 16),
+        KantoGymInfo(17, "Brawly", "Knuckle", 297, 21),
+        KantoGymInfo(18, "Wattson", "Dynamo", 310, 26),
+        KantoGymInfo(19, "Flannery", "Heat", 324, 31),
+        KantoGymInfo(20, "Norman", "Balance", 289, 36),
+        KantoGymInfo(21, "Winona", "Feather", 334, 40),
+        KantoGymInfo(22, "Tate & Liza", "Mind", 338, 45),
+        KantoGymInfo(23, "Wallace", "Rain", 350, 52),
     )
     val TRAINER_ACHIEVEMENTS = listOf(
         TrainerAchievement(0, "First Victory", "Win 1 battle"),
@@ -119,7 +135,7 @@ object TamaPokeEngine {
         val a = nativeGetBoxSlot(slot) ?: return null
         if (a.size < 11) return null
         val nick = nativeGetBoxNick(slot)
-        val spName = if (a[0] in 1..151) nativeGetSpeciesName(a[0]) else "PokeGatchi"
+        val spName = if (a[0] in 1..386) nativeGetSpeciesName(a[0]) else "PokeGatchi"
         val lv = (1 + a[1] / 60).coerceIn(1, 999)
         return BoxMonEntry(
             slot = slot, speciesId = a[0], level = lv, ageMinutes = a[1],
@@ -152,6 +168,7 @@ object TamaPokeEngine {
     fun setLang(langIndex: Int) = nativeSetLang(langIndex)
     fun setWeather(kind: Int, tempF: Int, sunriseMin: Int, sunsetMin: Int, epochSec: Long) =
         nativeSetWeather(kind, tempF, sunriseMin, sunsetMin, epochSec)
+    fun setEggRegion(region: Int) = nativeSetEggRegion(region)
     fun getNotifSchedule(): IntArray = nativeGetNotifSchedule() ?: IntArray(6)
 
     fun startBattle(): Boolean = nativeStartBattle()
@@ -172,7 +189,7 @@ object TamaPokeEngine {
 
     fun readPetSnapshot(): PetSnapshot {
         val a = nativeGetPetState() ?: return PetSnapshot()
-        if (a.size < 60) return PetSnapshot()
+        if (a.size < 62) return PetSnapshot()
         val f = a[43]
         return PetSnapshot(
             speciesId = a[0], level = a[1], fullness = a[2], joy = a[3], energy = a[4],
@@ -187,6 +204,7 @@ object TamaPokeEngine {
             gymBadges = a[51], trainerMedals = a[52], catchCount = a[53],
             weatherKind = a[54], weatherTempF = a[55], sunriseMin = a[56],
             sunsetMin = a[57], weatherMood = a[58], holiday = a[59],
+            eggRegion = a[60], installedRegionsMask = a[61],
             eggCracks = a[28], eggRarity = a[29], ceremony = a[30],
             awaitingStarter = a[31] != 0, isEgg = a[32] != 0, sleeping = a[33] != 0,
             shiny = a[34] != 0, eating = a[35] != 0, showHeart = a[36] != 0,
@@ -217,14 +235,14 @@ object TamaPokeEngine {
             playerAnimAtk = a[18] != 0, playerAnimHurt = a[19] != 0,
             foeAnimAtk = a[20] != 0, foeAnimHurt = a[21] != 0,
             specialEffX4 = a[22], gymIndex = a[23], canCatch = a[24] != 0, caught = a[25] != 0,
-            foeName = if (a[10] in 1..151) nativeGetSpeciesName(a[10]) else "",
+            foeName = if (a[10] in 1..386) nativeGetSpeciesName(a[10]) else "",
             logLine = nativeGetBattleLog(),
         )
     }
 
     fun readDexSummary(): List<DexSummaryEntry> {
         val raw = nativeGetDexSummary() ?: return emptyList()
-        return List(minOf(151, raw.size)) { i ->
+        return List(minOf(386, raw.size)) { i ->
             val dex = i + 1
             val f = raw[i]
             DexSummaryEntry(
@@ -233,8 +251,8 @@ object TamaPokeEngine {
                 caught = (f and 1) != 0,
                 shinyCaught = (f and 2) != 0,
                 favorite = (f and 4) != 0,
-                type1 = (f ushr 4) and 15,
-                type2 = (f ushr 8) and 15,
+                type1 = (f ushr 4) and 31,
+                type2 = (f ushr 9) and 31,
             )
         }
     }
@@ -246,7 +264,7 @@ object TamaPokeEngine {
             dex = a[0], name = nativeGetSpeciesName(a[0]), caught = a[1] != 0,
             shinyCaught = a[2] != 0, type1 = a[3], type2 = a[4], hp = a[5],
             atk = a[6], def = a[7], spe = a[8], evolvesTo = a[9],
-            evolvesToName = if (a[9] in 1..151) nativeGetSpeciesName(a[9]) else "",
+            evolvesToName = if (a[9] in 1..386) nativeGetSpeciesName(a[9]) else "",
             evolveLevel = a[10], rarity = a[11],
         )
     }
@@ -305,6 +323,7 @@ object TamaPokeEngine {
     private external fun nativeSetAudio(enabled: Boolean, volume: Int)
     private external fun nativeSetLang(lang: Int)
     private external fun nativeSetWeather(kind: Int, tempF: Int, sunriseMin: Int, sunsetMin: Int, epochSec: Long)
+    private external fun nativeSetEggRegion(region: Int)
     private external fun nativeGetNotifSchedule(): IntArray?
     private external fun nativeStartBattle(): Boolean
     private external fun nativeStartGymBattle(gymIdx: Int): Boolean

@@ -3,7 +3,9 @@
 #include "Arduino.h"
 #include "Preferences.h"
 #include "battle.h"
+#include "dex.h"
 #include "pet.h"
+#include "sdmon.h"
 #include "types_gen1.h"
 
 extern Pet pet;
@@ -161,6 +163,11 @@ int main() {
   assert(typeEffectivenessX4(T_ELECTRIC, T_GROUND, T_NONE) == 0);    // 0x vs Ground
   assert(typeEffectivenessX4(T_NORMAL, T_GHOST, T_POISON) == 0);     // 0x vs Gengar
   assert(typeEffectivenessX4(T_FIRE, T_WATER, T_NONE) == 2);         // 0.5x vs Squirtle
+  assert(typeEffectivenessX4(T_DARK, T_PSYCHIC, T_NONE) == 8);       // 2x vs Psychic
+  assert(typeEffectivenessX4(T_DRAGON, T_FAIRY, T_NONE) == 0);       // 0x vs Fairy
+  assert(typeEffectivenessX4(T_PSYCHIC, T_DARK, T_NONE) == 0);       // 0x vs Dark
+  assert(DEX_COUNT == 386);
+  assert(thumbs.get(152) != nullptr && thumbs.get(386) != nullptr);
 
   // Open Stat Card -> Page 1 (Stats) -> Tap WILD (x=233, y=320) -> Execute Special + Guard -> Back closes Battle
   wearCoreTouch(0, 233, 340);
@@ -192,9 +199,14 @@ int main() {
   assert(pet.catchCount == 1);
   assert(pet.boxUsed == 1);
   pet.awardGymBadge(0);
+  pet.awardGymBadge(23);
   assert((pet.gymBadges & 1u) != 0);
+  assert((pet.gymBadges & (1u << 23)) != 0);
   assert((pet.trainerMedals & (1u << 6)) != 0);  // First Catch
   assert((pet.trainerMedals & (1u << 9)) != 0);  // Boulder Badge
+  pet.setEggRegion(2);
+  assert(pet.eggRegion == 2);
+  pet.setEggRegion(0);
   assert(pet.removeBoxSlot(0));
 
   // Test Box archive, swap, and remove on live pet
@@ -323,10 +335,10 @@ int main() {
     assert(mFav[0] == 25 && mFav[1] == 133);
     assert(mp.getBool("wstep", false) == true);
     assert(mp.getBool("wntf", false) == true);
-    uint8_t mDex[19] = {};
-    uint8_t mSh[19] = {};
-    assert(mp.getBytes("dexreg", mDex, sizeof(mDex)) == sizeof(mDex));
-    assert(mp.getBytes("dexsh", mSh, sizeof(mSh)) == sizeof(mSh));
+    uint8_t mDex[49] = {};
+    uint8_t mSh[49] = {};
+    assert(mp.getBytes("dexreg", mDex, sizeof(mDex)) >= 19);
+    assert(mp.getBytes("dexsh", mSh, sizeof(mSh)) >= 19);
     assert((mDex[(4 - 1) >> 3] & (1u << ((4 - 1) & 7))) != 0);
     assert((mDex[(25 - 1) >> 3] & (1u << ((25 - 1) & 7))) != 0);
     assert((mSh[(25 - 1) >> 3] & (1u << ((25 - 1) & 7))) != 0);

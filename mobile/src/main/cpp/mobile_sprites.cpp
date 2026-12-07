@@ -1,5 +1,6 @@
 #include "mobile_sprites.h"
 
+#include "battle.h"
 #include "dex.h"
 #include "pet.h"
 #include "sdmon.h"
@@ -8,6 +9,7 @@
 #include <cstring>
 
 extern Pet gPet;
+extern BattleState gBattle;
 extern PmdMon gActivePmd;
 extern PmdMon gFoePmd;
 
@@ -127,13 +129,15 @@ bool mobileRenderActiveSprite(int actId, uint32_t timeMs, uint32_t *argbOut, int
     renderEgg(argbOut, size, gPet.eggRarity(), gPet.eggCracks());
     return true;
   }
-  return rasterizePmdFrame(gActivePmd, actId, timeMs, false, argbOut, size);
+  if (rasterizePmdFrame(gActivePmd, actId, timeMs, false, argbOut, size)) return true;
+  return mobileRenderDexSprite(gPet.speciesId, gPet.shiny, false, argbOut, size);
 }
 
 bool mobileRenderFoeSprite(int actId, uint32_t timeMs, uint32_t *argbOut, int size) {
   if (!argbOut || size <= 8) return false;
   std::memset(argbOut, 0, static_cast<size_t>(size) * size * sizeof(uint32_t));
-  return rasterizePmdFrame(gFoePmd, actId, timeMs, false, argbOut, size);
+  if (rasterizePmdFrame(gFoePmd, actId, timeMs, false, argbOut, size)) return true;
+  return mobileRenderDexSprite(gBattle.foe.speciesId, gBattle.foe.shiny, false, argbOut, size);
 }
 
 bool mobileRenderDexSprite(int16_t dex, bool shiny, bool silhouette, uint32_t *argbOut, int size) {
@@ -172,7 +176,7 @@ bool mobileRenderDexSprite(int16_t dex, bool shiny, bool silhouette, uint32_t *a
   }
 
   PmdMon tmp;
-  if (!tmp.load(static_cast<uint8_t>(dex), shiny)) return false;
+  if (!tmp.load(static_cast<uint16_t>(dex), shiny)) return false;
   bool ok = rasterizePmdFrame(tmp, PMD_IDLE, 0, silhouette, argbOut, size);
   tmp.unload();
   return ok;

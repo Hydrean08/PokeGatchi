@@ -243,7 +243,7 @@ fun HabitatStage(
             fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopStart).padding(14.dp))
         if (pet.isEgg) {
             val rarText = if (pet.eggRarity >= 2) "Legendary Egg • " else if (pet.eggRarity == 1) "Rare Egg • " else ""
-            Text("${rarText}Pokédex: ${pet.registeredCount}/151", fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            Text("${rarText}Pokédex: ${pet.registeredCount}/386", fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 color = if (night) Color.White else TamaColors.InkDark,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
         }

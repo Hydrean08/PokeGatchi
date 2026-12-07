@@ -16,7 +16,7 @@ bool SdThumbs::load() {
   unload();
   if (!sdReady) return false;
   uint32_t sz = 0;
-  data = wearReadAssetBlob("mons/thumbs.bin", 10, 2u * 1024u * 1024u, &sz);
+  data = wearReadAssetBlob("mons/thumbs.bin", 10, 4u * 1024u * 1024u, &sz);
   if (!data || std::memcmp(data, "TPTH", 4) != 0) { unload(); return false; }
   std::memcpy(&count, data + 4, 2);
   if (6u + 4u * count > sz) { unload(); return false; }
@@ -36,7 +36,7 @@ const uint8_t *SdThumbs::get(int16_t dex) const {
   return data + off;
 }
 
-bool SdMon::load(uint8_t dexNum, bool shiny) {
+bool SdMon::load(uint16_t dexNum, bool shiny) {
   unload();
   if (!sdReady) return false;
   char path[32];

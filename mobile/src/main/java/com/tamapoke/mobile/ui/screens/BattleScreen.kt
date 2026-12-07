@@ -23,10 +23,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -149,7 +153,7 @@ private fun BattleControls(
                 Button(
                     onClick = {
                         if (pet.energy >= 10) {
-                            if (battle.gymIndex >= 0) TamaPokeEngine.startGymBattle((battle.gymIndex + 1) % 8)
+                            if (battle.gymIndex >= 0) TamaPokeEngine.startGymBattle((battle.gymIndex + 1) % 24)
                             else TamaPokeEngine.startBattle()
                         } else TamaPokeEngine.closeBattle()
                         onRefresh()
@@ -234,7 +238,7 @@ private fun BattleLobby(
         modifier = Modifier.fillMaxSize().background(TamaColors.CreamBg).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Gen-1 Battle Arena", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
+        Text("Battle Arena", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -268,10 +272,16 @@ private fun BattleLobby(
             }
         }
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
+            var gymRegion by remember { mutableIntStateOf(0) }
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val badges = Integer.bitCount(pet.gymBadges and 0xFF)
-                Text("Kanto Gyms ($badges/8 Badges)", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TamaColors.InkDark)
-                TamaPokeEngine.KANTO_GYMS.forEach { gym ->
+                val badges = Integer.bitCount(pet.gymBadges and 0xFFFFFF)
+                Text("League Gyms ($badges/24 Badges)", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TamaColors.InkDark)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Kanto", "Johto", "Hoenn").forEachIndexed { rIdx, rName ->
+                        FilterChip(selected = gymRegion == rIdx, onClick = { gymRegion = rIdx }, label = { Text(rName, fontSize = 12.sp) })
+                    }
+                }
+                TamaPokeEngine.KANTO_GYMS.subList(gymRegion * 8, gymRegion * 8 + 8).forEach { gym ->
                     val won = (pet.gymBadges and (1 shl gym.index)) != 0
                     val aceBmp = remember(gym.speciesId) { TamaPokeEngine.renderDexBitmap(gym.speciesId, false, false, 64) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -309,29 +319,6 @@ private fun BattleLobby(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = TamaColors.AmberWarn),
                     ) { Text("Bluetooth", fontWeight = FontWeight.Bold, color = TamaColors.InkDark) }
-                }
-            }
-        }
-        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val badges = Integer.bitCount(pet.gymBadges and 0xFF)
-                Text("Kanto Gyms ($badges/8 Badges)", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TamaColors.InkDark)
-                TamaPokeEngine.KANTO_GYMS.forEach { gym ->
-                    val won = (pet.gymBadges and (1 shl gym.index)) != 0
-                    val aceBmp = remember(gym.speciesId) { TamaPokeEngine.renderDexBitmap(gym.speciesId, false, false, 64) }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PixelSprite(aceBmp, Modifier.size(38.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("${gym.leader} • ${gym.badge} Badge", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TamaColors.InkDark)
-                            Text("Ace Lv.${gym.level}${if (won) "  •  EARNED" else ""}", fontSize = 11.sp, color = if (won) TamaColors.EmeraldOk else TamaColors.InkMuted)
-                        }
-                        Button(
-                            onClick = { TamaPokeEngine.startGymBattle(gym.index); onRefresh() },
-                            enabled = canFight,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = if (won) TamaColors.TrackBeige else TamaColors.CobaltBlue),
-                        ) { Text(if (won) "Rematch" else "Challenge", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (won) TamaColors.InkDark else Color.White) }
-                    }
                 }
             }
         }

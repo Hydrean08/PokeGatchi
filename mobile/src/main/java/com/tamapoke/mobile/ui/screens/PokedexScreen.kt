@@ -64,13 +64,20 @@ private fun getCachedDexThumb(dex: Int, shiny: Boolean, silhouette: Boolean): Bi
 fun PokedexScreen(pet: PetSnapshot, onRefresh: () -> Unit = {}) {
     val entries = remember(pet.registeredCount, pet.langIndex, pet.favDex) { TamaPokeEngine.readDexSummary() }
     var filter by remember { mutableIntStateOf(0) } // 0=All, 1=Caught, 2=Missing, 3=Shiny, 4=Favs
+    var region by remember { mutableIntStateOf(0) } // 0=All, 1=Kanto, 2=Johto, 3=Hoenn
     var query by remember { mutableStateOf("") }
     var selectedDex by remember { mutableStateOf<Int?>(null) }
     var showBox by remember { mutableStateOf(false) }
 
-    val filtered = remember(entries, filter, query) {
+    val filtered = remember(entries, filter, region, query) {
         val q = query.trim().lowercase()
         entries.filter { e ->
+            val okRegion = when (region) {
+                1 -> e.dex in 1..151
+                2 -> e.dex in 152..251
+                3 -> e.dex in 252..386
+                else -> true
+            }
             val okFilter = when (filter) {
                 1 -> e.caught
                 2 -> !e.caught
@@ -79,7 +86,7 @@ fun PokedexScreen(pet: PetSnapshot, onRefresh: () -> Unit = {}) {
                 else -> true
             }
             val okQuery = q.isEmpty() || (e.caught && e.name.lowercase().contains(q)) || e.dex.toString() == q
-            okFilter && okQuery
+            okRegion && okFilter && okQuery
         }
     }
     val shinyCount = remember(entries) { entries.count { it.shinyCaught } }
@@ -88,7 +95,7 @@ fun PokedexScreen(pet: PetSnapshot, onRefresh: () -> Unit = {}) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Pokédex", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Caught ${pet.registeredCount}/151 • ★$shinyCount", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TamaColors.EmeraldOk)
+                Text("Caught ${pet.registeredCount}/386 • ★$shinyCount", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TamaColors.EmeraldOk)
                 OutlinedButton(
                     onClick = { showBox = true },
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
@@ -101,6 +108,11 @@ fun PokedexScreen(pet: PetSnapshot, onRefresh: () -> Unit = {}) {
             value = query, onValueChange = { query = it }, singleLine = true,
             placeholder = { Text("Search name or #") }, modifier = Modifier.fillMaxWidth(),
         )
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("All", "Kanto", "Johto", "Hoenn").forEachIndexed { idx, lbl ->
+                FilterChip(selected = region == idx, onClick = { region = idx }, label = { Text(lbl, fontSize = 11.sp) })
+            }
+        }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("All", "Caught", "Missing", "Shiny", "Favs").forEachIndexed { idx, lbl ->
                 FilterChip(selected = filter == idx, onClick = { filter = idx }, label = { Text(lbl, fontSize = 12.sp) })
