@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,17 +18,21 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tamapoke.mobile.engine.PetSnapshot
 import com.tamapoke.mobile.engine.TamaPokeEngine
+import com.tamapoke.mobile.platform.AppUpdateState
+import com.tamapoke.mobile.platform.UpdatePhase
 import com.tamapoke.mobile.ui.theme.TamaColors
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -36,10 +41,13 @@ fun SettingsScreen(
     pet: PetSnapshot,
     watchStatus: String,
     syncMessage: String,
+    updateState: AppUpdateState,
     onToggleSteps: (Boolean) -> Unit,
     onToggleNotifs: (Boolean) -> Unit,
     onCheckWatch: () -> Unit,
     onSyncNow: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     Column(
@@ -122,6 +130,50 @@ fun SettingsScreen(
                     }
                 }
                 Text("Home Screen Widget: long-press home screen → Widgets → PokeGatchi Partner.", fontSize = 12.sp, color = TamaColors.InkMuted)
+            }
+        }
+
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("App Update", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TamaColors.InkDark)
+                val statusCol = when (updateState.phase) {
+                    UpdatePhase.ERROR -> TamaColors.CrimsonBad
+                    UpdatePhase.AVAILABLE -> TamaColors.CobaltBlue
+                    UpdatePhase.UP_TO_DATE -> TamaColors.EmeraldOk
+                    else -> TamaColors.InkMuted
+                }
+                Text(updateState.statusLine(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = statusCol)
+                if (updateState.phase == UpdatePhase.DOWNLOADING) {
+                    val p = updateState.progress
+                    if (p != null) {
+                        LinearProgressIndicator(
+                            progress = { p.coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                            color = TamaColors.CobaltBlue,
+                            trackColor = TamaColors.TrackBeige,
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                            color = TamaColors.CobaltBlue,
+                            trackColor = TamaColors.TrackBeige,
+                        )
+                    }
+                }
+                val canCheck = updateState.phase != UpdatePhase.CHECKING && updateState.phase != UpdatePhase.DOWNLOADING
+                val canUpdate = updateState.phase == UpdatePhase.AVAILABLE ||
+                    (updateState.phase == UpdatePhase.ERROR && !updateState.downloadUrl.isNullOrEmpty())
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onCheckUpdate, enabled = canCheck, modifier = Modifier.weight(1f)) {
+                        Text(if (updateState.phase == UpdatePhase.CHECKING) "Checking…" else "Check Update")
+                    }
+                    Button(
+                        onClick = onInstallUpdate,
+                        enabled = canUpdate,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = TamaColors.EmeraldOk),
+                    ) { Text(if (updateState.phase == UpdatePhase.DOWNLOADING) "Downloading…" else "Update", fontWeight = FontWeight.Bold) }
+                }
             }
         }
     }

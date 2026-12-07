@@ -19,7 +19,7 @@ Runs the original C++17 game engine, all 151 + shiny animated sprites from [PMD 
 - **Home:** Real-time day/night & biome habitat with clouds/sun/moon/snow/waves, autonomous walking & posing partner, bath bubble & evolution FX, pixel poop cleanup, tap-to-pet / hatch eggs, Hunger/Joy/Energy/Hygiene meters, Feed (3 berries + candy), Play (Quick Play, watch-accurate physics Ball Juggle minigame with your Pokémon chasing underneath, 10s swinging Punching Bag strength trainer), Sleep, Level/Evo progress, Medals, and Rename.
 - **Battle (Solo & Link):** Full Gen-1 type-matchup arena (`0×`/`0.5×`/`1×`/`2×`/`4×`, `1.5×` STAB, live type hints, Boss challengers every 5-win streak), plus **LAN Wi-Fi** (mDNS discovery + TCP) and **Bluetooth** 2-player turn-based link battles.
 - **Pokédex:** Filterable 151-Pokémon grid with cached pixel-art thumbnails, silhouettes, detail stats, and shiny toggle.
-- **Settings & Watch Sync:** Hardware Step Counter toggle, scheduled Care/Evolution Alerts toggle, 3-level Sound synth, 9 languages, and automatic **Wear Data Layer** sync with your paired Wear OS watch (`Sync Now` / `Check Watch`).
+- **Settings, Watch Sync & App Updater:** Hardware Step Counter toggle, scheduled Care/Evolution Alerts toggle, 3-level Sound synth, 9 languages, automatic **Wear Data Layer** sync (`Sync Now` / `Check Watch`), and Prism/Arion-style **App Update** checker with Settings badge, notification when a new release drops, and in-app APK download & installer.
 
 ---
 

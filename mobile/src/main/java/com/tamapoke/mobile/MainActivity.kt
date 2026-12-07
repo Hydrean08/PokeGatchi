@@ -20,11 +20,15 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsMma
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,10 +46,13 @@ import com.tamapoke.mobile.multiplayer.LinkBattleController
 import com.tamapoke.mobile.multiplayer.LinkBattleUiState
 import com.tamapoke.mobile.multiplayer.LinkMode
 import com.tamapoke.mobile.multiplayer.PeerDevice
+import com.tamapoke.mobile.platform.AppUpdateState
+import com.tamapoke.mobile.platform.AppUpdater
 import com.tamapoke.mobile.platform.PhoneNotificationScheduler
 import com.tamapoke.mobile.platform.PhoneWearSyncClient
 import com.tamapoke.mobile.platform.StepTracker
 import com.tamapoke.mobile.platform.TamaPokeWidgetProvider
+import com.tamapoke.mobile.platform.UpdatePhase
 import com.tamapoke.mobile.platform.WidgetStateStore
 import com.tamapoke.mobile.ui.screens.BattleScreen
 import com.tamapoke.mobile.ui.screens.HomeScreen
@@ -66,6 +73,8 @@ class MainActivity : ComponentActivity() {
     private var activeLinkSheet by mutableStateOf(LinkMode.NONE)
     private var watchStatus by mutableStateOf("Checking Watch connection…")
     private var syncMessage by mutableStateOf("")
+    private var updateState by mutableStateOf(AppUpdateState())
+    private var showInstallPermDialog by mutableStateOf(false)
     private var activeSprite by mutableStateOf<Bitmap?>(null)
     private var foeSprite by mutableStateOf<Bitmap?>(null)
     private var selectedTab by mutableIntStateOf(0)
@@ -129,6 +138,16 @@ class MainActivity : ComponentActivity() {
         TamaPokeEngine.init(this)
         syncOptionsWithPermissions()
         refreshSnapshot()
+        val (instVer, instCode) = AppUpdater.readInstalledVersion(this)
+        updateState = AppUpdateState(installedVersion = instVer, installedCode = instCode)
+        val startTab = intent?.getIntExtra(EXTRA_OPEN_TAB, -1) ?: -1
+        if (startTab in 0..3) selectedTab = startTab
+        AppUpdater.checkForUpdate(this) { st ->
+            if (st.phase == UpdatePhase.AVAILABLE) {
+                updateState = st
+                AppUpdater.notifyUpdateAvailable(this, st)
+            }
+        }
 
         setContent {
             TamaPokeTheme {
@@ -167,7 +186,15 @@ class MainActivity : ComponentActivity() {
                         NavigationBarItem(
                             selected = selectedTab == idx,
                             onClick = { selectedTab = idx },
-                            icon = { Icon(icon, contentDescription = label) },
+                            icon = {
+                                if (idx == 3 && updateState.phase == UpdatePhase.AVAILABLE) {
+                                    BadgedBox(badge = { Badge(containerColor = TamaColors.CrimsonBad) }) {
+                                        Icon(icon, contentDescription = label)
+                                    }
+                                } else {
+                                    Icon(icon, contentDescription = label)
+                                }
+                            },
                             label = { Text(label) },
                         )
                     }
@@ -193,6 +220,7 @@ class MainActivity : ComponentActivity() {
                         pet = petState,
                         watchStatus = watchStatus,
                         syncMessage = syncMessage,
+                        updateState = updateState,
                         onToggleSteps = ::onToggleSteps,
                         onToggleNotifs = ::onToggleNotifs,
                         onCheckWatch = { PhoneWearSyncClient.checkWatchStatus(this@MainActivity) { watchStatus = it } },
@@ -200,6 +228,8 @@ class MainActivity : ComponentActivity() {
                             syncMessage = "Syncing…"
                             PhoneWearSyncClient.syncNow(this@MainActivity) { syncMessage = it; refreshSnapshot() }
                         },
+                        onCheckUpdate = ::checkAppUpdate,
+                        onInstallUpdate = ::installAppUpdate,
                         onRefresh = { refreshSnapshot() },
                     )
                 }
@@ -218,6 +248,25 @@ class MainActivity : ComponentActivity() {
                 onDismiss = { activeLinkSheet = LinkMode.NONE; linkController.quit() },
             )
         }
+        if (showInstallPermDialog) {
+            AlertDialog(
+                onDismissRequest = { showInstallPermDialog = false },
+                title = { Text("Allow installs") },
+                text = { Text("Android needs permission to install apps from PokeGatchi. Enable it in Settings, then press Update again.") },
+                confirmButton = {
+                    TextButton(onClick = { showInstallPermDialog = false; AppUpdater.openUnknownSourcesSettings(this@MainActivity) }) {
+                        Text("Open Settings")
+                    }
+                },
+                dismissButton = { TextButton(onClick = { showInstallPermDialog = false }) { Text("Cancel") } },
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val tab = intent.getIntExtra(EXTRA_OPEN_TAB, -1)
+        if (tab in 0..3) selectedTab = tab
     }
 
     override fun onResume() {
@@ -387,4 +436,32 @@ class MainActivity : ComponentActivity() {
         Build.VERSION.SDK_INT < 31 ||
             (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED)
+
+    private fun checkAppUpdate() {
+        updateState = updateState.copy(phase = UpdatePhase.CHECKING, error = null)
+        AppUpdater.checkForUpdate(this) { st ->
+            updateState = st
+            if (st.phase == UpdatePhase.AVAILABLE) AppUpdater.notifyUpdateAvailable(this, st)
+        }
+    }
+
+    private fun installAppUpdate() {
+        val url = updateState.downloadUrl ?: return
+        if (!AppUpdater.canInstallPackages(this)) {
+            showInstallPermDialog = true
+            return
+        }
+        updateState = updateState.copy(phase = UpdatePhase.DOWNLOADING, progress = null, error = null)
+        AppUpdater.downloadAndInstall(
+            context = this,
+            url = url,
+            onProgress = { frac -> updateState = updateState.copy(phase = UpdatePhase.DOWNLOADING, progress = frac) },
+            onLaunched = { updateState = updateState.copy(phase = UpdatePhase.INSTALLING, progress = 1f) },
+            onError = { msg -> updateState = updateState.copy(phase = UpdatePhase.ERROR, error = msg) },
+        )
+    }
+
+    companion object {
+        const val EXTRA_OPEN_TAB = "open_tab"
+    }
 }
