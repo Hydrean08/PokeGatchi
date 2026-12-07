@@ -7,6 +7,7 @@ CORE := ../app/src/main/cpp/tamapoke
 SRCS := test_wear_shim.cpp \
         $(SHIM)/arduino_wear.cpp \
         $(SHIM)/prefs_store_wear.cpp \
+        $(SHIM)/prefs_sync_merge.cpp \
         $(SHIM)/preferences_wear.cpp \
         $(SHIM)/gfx_wear.cpp \
         $(SHIM)/gfx_geom_wear.cpp \

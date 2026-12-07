@@ -2,6 +2,7 @@
 
 #include "Arduino.h"
 #include "Preferences.h"
+#include "prefs_sync_merge.h"
 #include "audio.h"
 #include "battle.h"
 #include "dex.h"
@@ -458,4 +459,30 @@ const char *mobileNewMedalName() {
     }
   }
   return gMedalNameBuf;
+}
+
+void mobileRecordLinkBattleResult(bool won) {
+  if (!gInit || gPet.isEgg() || gPet.ceremony != CER_NONE) return;
+  gPet.battleResult(won, false);
+  sfxPlay(won ? SFX_MEDAL : SFX_DENY);
+  wearPrefsFlush();
+}
+
+void mobilePlaySfx(int id) {
+  if (id >= 0 && id < SFX_COUNT) sfxPlay(static_cast<uint8_t>(id));
+}
+
+std::vector<uint8_t> mobileExportSave() {
+  if (gInit) wearPrefsFlush();
+  return wearPrefsExportBlob();
+}
+
+bool mobileMergeRemoteSave(const uint8_t *data, size_t len, bool remoteIsNewer) {
+  if (!wearPrefsMergeBlob(data, len, remoteIsNewer)) return false;
+  if (gInit) {
+    gPet.begin();
+    gMonFor = -999;
+    ensureActiveMon();
+  }
+  return true;
 }

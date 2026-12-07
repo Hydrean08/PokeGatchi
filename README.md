@@ -5,7 +5,7 @@ Standalone Wear OS & Android Phone port of **[socquique/TamaPoke](https://github
 Runs the original C++17 game engine, all 151 + shiny animated sprites from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab), 9 languages, Gen-1 type-matchup battles, and 16 kHz square-wave sound synth natively via Android NDK.
 
 - **Wear OS (`:app`):** Tested on Samsung Galaxy Watch 7 (44mm, Wear OS 6 / Android 16) · Wear OS 3.0+ (`minSdk 30`)
-- **Android Phone (`:mobile`):** Full portrait Jetpack Compose UI + Home Screen Widget · Android 8.0+ (`minSdk 26`, shares `com.tamapoke.watch` ID for upcoming Wear Data Layer sync)
+- **Android Phone (`:mobile`):** Full portrait Jetpack Compose UI, Home Screen Widget, Wear Data Layer watch sync, and 2-player LAN / Bluetooth battles · Android 8.0+ (`minSdk 26`)
 
 ---
 
@@ -17,9 +17,9 @@ Runs the original C++17 game engine, all 151 + shiny animated sprites from [PMD 
 
 ### Phone App Features
 - **Home:** Real-time day/night & biome habitat, tap-to-pet / hatch eggs, Hunger/Joy/Energy/Hygiene meters, Feed (3 berries + candy), Play (Quick Play, Ball Tap minigame, 10s Punching Bag strength trainer), Sleep, Clean, Medals, and Rename.
-- **Battle:** Full Gen-1 type-matchup arena (`0×`/`0.5×`/`1×`/`2×`/`4×`, `1.5×` STAB, live type hints, Boss challengers every 5-win streak).
+- **Battle (Solo & Link):** Full Gen-1 type-matchup arena (`0×`/`0.5×`/`1×`/`2×`/`4×`, `1.5×` STAB, live type hints, Boss challengers every 5-win streak), plus **LAN Wi-Fi** (mDNS discovery + TCP) and **Bluetooth** 2-player turn-based link battles.
 - **Pokédex:** Filterable 151-Pokémon grid with cached pixel-art thumbnails, silhouettes, detail stats, and shiny toggle.
-- **Settings:** Hardware Step Counter toggle, scheduled Care/Evolution Alerts toggle, 3-level Sound synth, 9 languages, and matching `com.tamapoke.watch` package ID ready for Phase 2 Watch Sync.
+- **Settings & Watch Sync:** Hardware Step Counter toggle, scheduled Care/Evolution Alerts toggle, 3-level Sound synth, 9 languages, and automatic **Wear Data Layer** sync with your paired Wear OS watch (`Sync Now` / `Check Watch`).
 
 ---
 
@@ -107,6 +107,15 @@ Both features are **off by default** and can be toggled independently in **Setti
   - **GUARD:** Halves incoming damage for the turn, restores **+10% HP**, and builds **+1 Charge**.
   - **RUN:** Exit battle cleanly anytime (Watch Back button also exits).
 - **Boss Challengers & Rewards:** Every **5th win in a streak** spawns a tougher **BOSS** challenger (with boosted shiny odds). Winning grants **+10 XP** (`+25 XP` Boss), **+2 ATK** (`+3 ATK` Boss), **+1 DEF**, **+15 Joy**, **+2 Bond** (`+4` Boss), burns Weight, and tracks your total wins and best win streak. Losing resets your streak but still awards consolation `+4 XP` and `+1 DEF` — your Pokémon is never lost.
+
+### Watch ↔ Phone Sync (Wear Data Layer)
+- Install matching **`com.tamapoke.watch`** builds on both your Wear OS watch (`:app`) and Android phone (`:mobile`).
+- Both apps sync `/tamapoke/save` automatically on pause/resume and in the background via `WearableListenerService`, or on demand from Phone **Settings → Sync Now**.
+- Merging preserves unlocked Pokédex/shiny flags (`OR`), lifetime records and step high-scores (`max()`), adopts whichever side has the newer active Pokémon state, and keeps device-local audio/step/notification preferences separate.
+
+### 2-Player Link Battles (Phone LAN Wi-Fi & Bluetooth)
+- Open **Battle** on two phones and choose **LAN Wi-Fi** (same local network via `NsdManager` + TCP, with manual IP fallback) or **Bluetooth** (paired devices via RFCOMM).
+- One player taps **Host** and the other taps **Scan & Join**. Turns resolve authoritatively on the host using real stats, charges, and Gen-1 dual-type matchups, then record wins/losses and XP directly to your save and sync back to your watch.
 
 ---
 

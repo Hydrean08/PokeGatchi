@@ -13,6 +13,7 @@ add_library(tamapoke_mobile SHARED
     mobile_jni.cpp
     ${SHARED_SHIM}/arduino_wear.cpp
     ${SHARED_SHIM}/prefs_store_wear.cpp
+    ${SHARED_SHIM}/prefs_sync_merge.cpp
     ${SHARED_SHIM}/preferences_wear.cpp
     ${SHARED_SHIM}/sdmon_wear.cpp
     ${SHARED_SHIM}/sdmon_thumbs_wear.cpp

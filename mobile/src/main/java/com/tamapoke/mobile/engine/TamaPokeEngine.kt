@@ -77,6 +77,13 @@ object TamaPokeEngine {
     fun startBattle(): Boolean = nativeStartBattle()
     fun battleAction(action: Int) = nativeBattleAction(action)
     fun closeBattle() = nativeCloseBattle()
+    fun recordLinkBattleResult(won: Boolean) = nativeRecordLinkBattleResult(won)
+    fun playSfx(id: Int) = nativePlaySfx(id)
+    fun exportSave(): ByteArray? = nativeExportSave()
+    fun mergeSave(data: ByteArray, remoteIsNewer: Boolean): Boolean =
+        if (initialized) nativeMergeSave(data, remoteIsNewer) else false
+    fun mergeSaveInDir(filesDir: String, data: ByteArray, remoteIsNewer: Boolean): Boolean =
+        if (initialized) nativeMergeSave(data, remoteIsNewer) else nativeMergeSaveToDir(filesDir, data, remoteIsNewer)
     fun speciesName(dex: Int): String = nativeGetSpeciesName(dex)
 
     fun readPetSnapshot(): PetSnapshot {
@@ -209,4 +216,9 @@ object TamaPokeEngine {
     private external fun nativeRenderActiveSprite(actId: Int, timeMs: Int, size: Int): IntArray?
     private external fun nativeRenderFoeSprite(actId: Int, timeMs: Int, size: Int): IntArray?
     private external fun nativeRenderDexSprite(dex: Int, shiny: Boolean, silhouette: Boolean, size: Int): IntArray?
+    private external fun nativeRecordLinkBattleResult(won: Boolean)
+    private external fun nativePlaySfx(id: Int)
+    private external fun nativeExportSave(): ByteArray?
+    private external fun nativeMergeSave(data: ByteArray, remoteIsNewer: Boolean): Boolean
+    private external fun nativeMergeSaveToDir(filesDir: String, data: ByteArray, remoteIsNewer: Boolean): Boolean
 }

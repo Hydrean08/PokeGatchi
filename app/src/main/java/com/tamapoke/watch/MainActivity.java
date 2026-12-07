@@ -61,6 +61,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
         }
     };
 
+    private final BroadcastReceiver syncReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            nativeReloadFromDisk();
+            publishComplicationState();
+            if (surfaceReady && nativeStep(frameBitmap)) drawFrame();
+        }
+    };
+
     private native void nativeInit(AssetManager assetManager, String filesDir);
     private native boolean nativeStep(Bitmap bitmap);
     private native void nativeTouch(int action, int x, int y);
@@ -76,6 +85,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
     private native String nativeGetPetName();
     private native int[] nativeGetComplicationSnapshot();
     private native int[] nativeRenderPetIcon(int size);
+    private native byte[] nativeExportSave();
+    private native boolean nativeMergeSave(byte[] data, boolean remoteIsNewer);
+    private native void nativeReloadFromDisk();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -144,8 +156,19 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
         }
         Intent sticky = registerReceiver(null, batFilter);
         if (sticky != null) updateBatteryFromIntent(sticky);
+        IntentFilter syncFilter = new IntentFilter(WearSyncClient.ACTION_SAVE_SYNCED);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(syncReceiver, syncFilter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(syncReceiver, syncFilter);
+        }
         nativeOnResume();
         PetNotificationScheduler.cancelAll(this, false);
+        WearSyncClient.pullLatest(this, () -> runOnUiThread(() -> {
+            nativeReloadFromDisk();
+            publishComplicationState();
+            if (surfaceReady && nativeStep(frameBitmap)) drawFrame();
+        }));
         syncWearOptionsWithPermissions();
         if (stepsEnabled) {
             stepTracker.start();
@@ -165,8 +188,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
             unregisterReceiver(batteryReceiver);
         } catch (IllegalArgumentException ignored) {
         }
+        try {
+            unregisterReceiver(syncReceiver);
+        } catch (IllegalArgumentException ignored) {
+        }
         nativeOnPause();
         publishComplicationState();
+        WearSyncClient.pushSave(this, nativeExportSave());
         if (notifsEnabled && hasNotifPermission()) {
             PetNotificationScheduler.scheduleFromSnapshot(this, nativeGetNotifSchedule(), nativeGetPetName());
         } else {

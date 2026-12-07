@@ -1,5 +1,7 @@
 #include "mobile_core.h"
 #include "mobile_sprites.h"
+#include "Preferences.h"
+#include "prefs_sync_merge.h"
 #include "i18n.h"
 
 #include <android/asset_manager_jni.h>
@@ -230,6 +232,46 @@ Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeRenderDexSprite(JNIEnv *env
   jintArray arr = env->NewIntArray(size * size);
   if (arr) env->SetIntArrayRegion(arr, 0, size * size, reinterpret_cast<const jint *>(buf.data()));
   return arr;
+}
+
+JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeRecordLinkBattleResult(JNIEnv *, jobject, jboolean won) {
+  mobileRecordLinkBattleResult(won == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativePlaySfx(JNIEnv *, jobject, jint id) {
+  mobilePlaySfx(id);
+}
+
+JNIEXPORT jbyteArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeExportSave(JNIEnv *env, jobject) {
+  std::vector<uint8_t> blob = mobileExportSave();
+  if (blob.empty()) return nullptr;
+  jbyteArray arr = env->NewByteArray(static_cast<jsize>(blob.size()));
+  if (arr) env->SetByteArrayRegion(arr, 0, static_cast<jsize>(blob.size()), reinterpret_cast<const jbyte *>(blob.data()));
+  return arr;
+}
+
+JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeMergeSave(JNIEnv *env, jobject, jbyteArray data, jboolean remoteIsNewer) {
+  if (!data) return JNI_FALSE;
+  jsize len = env->GetArrayLength(data);
+  if (len <= 0) return JNI_FALSE;
+  jbyte *ptr = env->GetByteArrayElements(data, nullptr);
+  bool ok = mobileMergeRemoteSave(reinterpret_cast<const uint8_t *>(ptr), static_cast<size_t>(len), remoteIsNewer == JNI_TRUE);
+  env->ReleaseByteArrayElements(data, ptr, JNI_ABORT);
+  return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeMergeSaveToDir(
+    JNIEnv *env, jobject, jstring filesDir, jbyteArray data, jboolean remoteIsNewer) {
+  if (!filesDir || !data) return JNI_FALSE;
+  const char *dir = env->GetStringUTFChars(filesDir, nullptr);
+  wearPrefsSetDir(dir);
+  env->ReleaseStringUTFChars(filesDir, dir);
+  jsize len = env->GetArrayLength(data);
+  if (len <= 0) return JNI_FALSE;
+  jbyte *ptr = env->GetByteArrayElements(data, nullptr);
+  bool ok = wearPrefsMergeBlob(reinterpret_cast<const uint8_t *>(ptr), static_cast<size_t>(len), remoteIsNewer == JNI_TRUE);
+  env->ReleaseByteArrayElements(data, ptr, JNI_ABORT);
+  return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 }  // extern "C"

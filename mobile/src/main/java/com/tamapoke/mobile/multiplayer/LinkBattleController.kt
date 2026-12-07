@@ -1,0 +1,305 @@
+package com.tamapoke.mobile.multiplayer
+
+import android.os.Handler
+import android.os.Looper
+import com.tamapoke.mobile.engine.PetSnapshot
+import com.tamapoke.mobile.engine.TamaPokeEngine
+
+enum class LinkMode { NONE, LAN, BLUETOOTH }
+
+enum class LinkPhase {
+    IDLE, HOSTING, CONNECTING, SELECT_ACTION, WAITING_OPPONENT, ANIMATING, FINISHED, ERROR
+}
+
+data class LinkFighter(
+    val name: String = "TamaPoke",
+    val speciesId: Int = 1,
+    val level: Int = 1,
+    val hp: Int = 50,
+    val maxHp: Int = 50,
+    val atk: Int = 50,
+    val def: Int = 50,
+    val spe: Int = 50,
+    val type1: Int = 0,
+    val type2: Int = 15,
+    val charges: Int = 2,
+    val shiny: Boolean = false,
+)
+
+data class LinkBattleUiState(
+    val mode: LinkMode = LinkMode.NONE,
+    val phase: LinkPhase = LinkPhase.IDLE,
+    val isHost: Boolean = false,
+    val statusBanner: String = "",
+    val peers: List<PeerDevice> = emptyList(),
+    val player: LinkFighter = LinkFighter(),
+    val foe: LinkFighter = LinkFighter(),
+    val turn: Int = 1,
+    val logLine: String = "",
+    val playerAnimAtk: Boolean = false,
+    val playerAnimHurt: Boolean = false,
+    val foeAnimAtk: Boolean = false,
+    val foeAnimHurt: Boolean = false,
+    val playerWon: Boolean? = null,
+) {
+    val isActive: Boolean get() = phase != LinkPhase.IDLE
+    val specialEffX4: Int get() = PokeTypeChart.effectivenessX4(player.type1, foe.type1, foe.type2)
+}
+
+class LinkBattleController(
+    private val onState: (LinkBattleUiState) -> Unit,
+    private val onMatchRecorded: () -> Unit,
+) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var transport: BattleTransport? = null
+    private var state = LinkBattleUiState()
+    private var pendingHostAct: Int? = null
+    private var pendingClientAct: Int? = null
+    private var rewardRecorded = false
+
+    private fun publish(next: LinkBattleUiState) {
+        state = next
+        mainHandler.post { onState(next) }
+    }
+
+    fun startDiscovery(newTransport: BattleTransport, mode: LinkMode) {
+        closeTransportOnly()
+        transport = newTransport
+        publish(LinkBattleUiState(mode = mode, statusBanner = "Scanning…"))
+        newTransport.startDiscovery(
+            onPeersUpdated = { list -> publish(state.copy(peers = list, statusBanner = if (list.isEmpty()) "No peers found yet…" else "${list.size} peer(s) found")) },
+            onError = { err -> publish(state.copy(statusBanner = err)) },
+        )
+    }
+
+    fun host(newTransport: BattleTransport, mode: LinkMode, pet: PetSnapshot) {
+        closeTransportOnly()
+        rewardRecorded = false
+        transport = newTransport
+        val mine = buildLocalFighter(pet)
+        publish(LinkBattleUiState(mode = mode, phase = LinkPhase.HOSTING, isHost = true, player = mine, statusBanner = "Starting host…"))
+        newTransport.startHosting(
+            serviceLabel = "TamaPoke-${mine.name.take(10)}",
+            onReady = { banner -> publish(state.copy(statusBanner = banner)) },
+            onConnected = { isHost, peerName -> onConnected(isHost, peerName) },
+            onMessage = { line -> onMessage(line) },
+            onError = { err -> onTransportError(err) },
+        )
+    }
+
+    fun join(newTransport: BattleTransport, mode: LinkMode, peer: PeerDevice, pet: PetSnapshot) {
+        closeTransportOnly()
+        rewardRecorded = false
+        transport = newTransport
+        val mine = buildLocalFighter(pet)
+        publish(LinkBattleUiState(mode = mode, phase = LinkPhase.CONNECTING, isHost = false, player = mine, statusBanner = "Connecting to ${peer.name}…"))
+        newTransport.connectToPeer(
+            peer = peer,
+            onConnected = { isHost, peerName -> onConnected(isHost, peerName) },
+            onMessage = { line -> onMessage(line) },
+            onError = { err -> onTransportError(err) },
+        )
+    }
+
+    private fun onConnected(isHost: Boolean, peerName: String) {
+        pendingHostAct = null
+        pendingClientAct = null
+        val p = state.player
+        val cleanName = p.name.replace("|", "")
+        publish(state.copy(isHost = isHost, statusBanner = "Connected to $peerName! Syncing…"))
+        transport?.send("HELLO|$cleanName|${p.speciesId}|${p.level}|${p.maxHp}|${p.atk}|${p.def}|${p.spe}|${p.type1}|${p.type2}|${if (p.shiny) 1 else 0}")
+    }
+
+    fun chooseAction(act: Int) {
+        if (state.phase != LinkPhase.SELECT_ACTION) return
+        if (act == TamaPokeEngine.ACTION_SPECIAL && state.player.charges <= 0) {
+            TamaPokeEngine.playSfx(7)
+            publish(state.copy(logLine = "Need Charge! Use TACKLE or GUARD"))
+            return
+        }
+        TamaPokeEngine.playSfx(0)
+        if (state.isHost) {
+            pendingHostAct = act
+            publish(state.copy(phase = LinkPhase.WAITING_OPPONENT, logLine = "Waiting for opponent…"))
+            tryResolveHostTurn()
+        } else {
+            publish(state.copy(phase = LinkPhase.WAITING_OPPONENT, logLine = "Waiting for opponent…"))
+            transport?.send("ACT|${state.turn}|$act")
+        }
+    }
+
+    fun quit() {
+        if (state.phase != LinkPhase.IDLE && state.phase != LinkPhase.FINISHED && state.phase != LinkPhase.ERROR) {
+            transport?.send("QUIT")
+        }
+        closeTransportOnly()
+        publish(LinkBattleUiState())
+    }
+
+    private fun onMessage(line: String) {
+        val parts = line.split("|")
+        if (parts.isEmpty()) return
+        when (parts[0]) {
+            "HELLO" -> handleHello(parts)
+            "ACT" -> if (state.isHost && parts.size >= 3) {
+                val turn = parts[1].toIntOrNull() ?: return
+                val act = parts[2].toIntOrNull() ?: return
+                if (turn == state.turn) {
+                    pendingClientAct = act
+                    tryResolveHostTurn()
+                }
+            }
+            "TURN" -> if (!state.isHost && parts.size >= 10) handleTurnFromHost(parts)
+            "QUIT" -> {
+                closeTransportOnly()
+                publish(state.copy(phase = LinkPhase.ERROR, statusBanner = "Opponent left the battle", logLine = "Opponent forfeited"))
+            }
+        }
+    }
+
+    private fun handleHello(parts: List<String>) {
+        if (parts.size < 11) return
+        val opp = LinkFighter(
+            name = parts[1].ifEmpty { "Rival" },
+            speciesId = (parts[2].toIntOrNull() ?: 1).coerceIn(1, 151),
+            level = maxOf(1, parts[3].toIntOrNull() ?: 1),
+            hp = maxOf(10, parts[4].toIntOrNull() ?: 50),
+            maxHp = maxOf(10, parts[4].toIntOrNull() ?: 50),
+            atk = maxOf(10, parts[5].toIntOrNull() ?: 50),
+            def = maxOf(10, parts[6].toIntOrNull() ?: 50),
+            spe = maxOf(10, parts[7].toIntOrNull() ?: 50),
+            type1 = (parts[8].toIntOrNull() ?: 0).coerceIn(0, 14),
+            type2 = parts[9].toIntOrNull() ?: 15,
+            charges = 2,
+            shiny = (parts[10].toIntOrNull() ?: 0) != 0,
+        )
+        TamaPokeEngine.playSfx(9)
+        publish(state.copy(phase = LinkPhase.SELECT_ACTION, foe = opp, turn = 1, logLine = "VS ${opp.name} (Lv.${opp.level})!"))
+    }
+
+    private fun tryResolveHostTurn() {
+        val hAct = pendingHostAct ?: return
+        val cAct = pendingClientAct ?: return
+        pendingHostAct = null
+        pendingClientAct = null
+
+        var h = state.player
+        var c = state.foe
+        val hGuard = (hAct == TamaPokeEngine.ACTION_GUARD)
+        val cGuard = (cAct == TamaPokeEngine.ACTION_GUARD)
+        val hostFirst = when {
+            hGuard && !cGuard -> true
+            cGuard && !hGuard -> false
+            h.spe != c.spe -> h.spe >= c.spe
+            else -> true
+        }
+
+        val logs = mutableListOf<String>()
+        fun applyStep(isHostActor: Boolean, act: Int) {
+            val atkF = if (isHostActor) h else c
+            val defF = if (isHostActor) c else h
+            val defGuard = if (isHostActor) cGuard else hGuard
+            if (act == TamaPokeEngine.ACTION_GUARD) {
+                val heal = maxOf(5, atkF.maxHp / 10)
+                val updated = atkF.copy(hp = minOf(atkF.maxHp, atkF.hp + heal), charges = minOf(3, atkF.charges + 1))
+                if (isHostActor) h = updated else c = updated
+                logs += "${atkF.name} guarded! +${heal}HP"
+                return
+            }
+            val isSpec = act == TamaPokeEngine.ACTION_SPECIAL && atkF.charges > 0
+            val nextChg = if (isSpec) atkF.charges - 1 else minOf(3, atkF.charges + 1)
+            val hit = PokeTypeChart.calcDamage(atkF.name, atkF.atk, atkF.spe, atkF.type1, atkF.type2, defF.def, defF.type1, defF.type2, defGuard, isSpec)
+            val newAtk = atkF.copy(charges = nextChg)
+            val newDef = defF.copy(hp = maxOf(0, defF.hp - hit.dmg))
+            if (isHostActor) { h = newAtk; c = newDef } else { c = newAtk; h = newDef }
+            logs += hit.log
+        }
+
+        applyStep(hostFirst, if (hostFirst) hAct else cAct)
+        if (h.hp > 0 && c.hp > 0) applyStep(!hostFirst, if (hostFirst) cAct else hAct)
+        val winner = when { c.hp <= 0 -> 1; h.hp <= 0 -> 2; else -> 0 } // 1=host, 2=client
+        val log1 = (logs.getOrNull(0) ?: "").replace("|", "")
+        val log2 = (logs.getOrNull(1) ?: "").replace("|", "")
+        transport?.send("TURN|${state.turn}|${h.hp}|${h.charges}|${c.hp}|${c.charges}|${if (hostFirst) 1 else 0}|$log1|$log2|$winner")
+        animateTurn(h, c, hostFirst, log1, log2, winner)
+    }
+
+    private fun handleTurnFromHost(parts: List<String>) {
+        val hHp = parts[2].toIntOrNull() ?: return
+        val hChg = parts[3].toIntOrNull() ?: return
+        val cHp = parts[4].toIntOrNull() ?: return
+        val cChg = parts[5].toIntOrNull() ?: return
+        val hostFirst = (parts[6].toIntOrNull() ?: 1) != 0
+        val log1 = parts[7]
+        val log2 = parts[8]
+        val winner = parts[9].toIntOrNull() ?: 0
+        // Client's player is host's foe (c) and client's foe is host (h)
+        animateTurn(state.player.copy(hp = cHp, charges = cChg), state.foe.copy(hp = hHp, charges = hChg), !hostFirst, log1, log2, winner)
+    }
+
+    private fun animateTurn(
+        nextPlayer: LinkFighter, nextFoe: LinkFighter, playerWentFirst: Boolean,
+        log1: String, log2: String, winner: Int
+    ) {
+        TamaPokeEngine.playSfx(2)
+        publish(state.copy(
+            phase = LinkPhase.ANIMATING, player = nextPlayer, foe = nextFoe, logLine = log1,
+            playerAnimAtk = playerWentFirst, foeAnimHurt = playerWentFirst,
+            foeAnimAtk = !playerWentFirst, playerAnimHurt = !playerWentFirst,
+        ))
+        mainHandler.postDelayed({
+            if (state.phase != LinkPhase.ANIMATING) return@postDelayed
+            if (log2.isNotEmpty()) {
+                TamaPokeEngine.playSfx(2)
+                publish(state.copy(
+                    logLine = log2,
+                    playerAnimAtk = !playerWentFirst, foeAnimHurt = !playerWentFirst,
+                    foeAnimAtk = playerWentFirst, playerAnimHurt = playerWentFirst,
+                ))
+            }
+            mainHandler.postDelayed({
+                if (state.phase != LinkPhase.ANIMATING) return@postDelayed
+                if (winner != 0) {
+                    val won = (state.isHost && winner == 1) || (!state.isHost && winner == 2)
+                    if (!rewardRecorded) {
+                        rewardRecorded = true
+                        TamaPokeEngine.recordLinkBattleResult(won)
+                        onMatchRecorded()
+                    }
+                    publish(state.copy(
+                        phase = LinkPhase.FINISHED, playerWon = won,
+                        playerAnimAtk = false, playerAnimHurt = false, foeAnimAtk = false, foeAnimHurt = false,
+                        logLine = if (won) "LINK VICTORY! +10XP +2ATK" else "Fainted! +4XP +1DEF",
+                    ))
+                } else {
+                    publish(state.copy(
+                        phase = LinkPhase.SELECT_ACTION, turn = state.turn + 1,
+                        playerAnimAtk = false, playerAnimHurt = false, foeAnimAtk = false, foeAnimHurt = false,
+                    ))
+                }
+            }, if (log2.isNotEmpty()) 650L else 100L)
+        }, 650L)
+    }
+
+    private fun onTransportError(err: String) {
+        if (state.phase == LinkPhase.IDLE || state.phase == LinkPhase.FINISHED) return
+        publish(state.copy(phase = LinkPhase.ERROR, statusBanner = err, logLine = err))
+    }
+
+    private fun closeTransportOnly() {
+        transport?.close()
+        transport = null
+    }
+
+    private fun buildLocalFighter(pet: PetSnapshot): LinkFighter {
+        val d = TamaPokeEngine.readDexDetail(pet.speciesId)
+        val baseHp = d?.hp ?: 50
+        val maxHp = 28 + (baseHp * 3) / 4 + pet.level * 2
+        return LinkFighter(
+            name = pet.name, speciesId = maxOf(1, pet.speciesId), level = pet.level,
+            hp = maxHp, maxHp = maxHp, atk = maxOf(25, pet.atkStat), def = maxOf(25, pet.defStat),
+            spe = maxOf(25, pet.speStat), type1 = d?.type1 ?: 0, type2 = d?.type2 ?: 15,
+            charges = 2, shiny = pet.shiny,
+        )
+    }
+}

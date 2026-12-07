@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 enum WearFeature : int {
   WEAR_FEATURE_STEPS = 0,
@@ -56,3 +57,6 @@ uint32_t wearCoreStepsToday();
 void wearCoreGetNotifSnapshot(WearNotifSnapshot *out);
 void wearCoreGetComplicationSnapshot(WearComplicationSnapshot *out);
 bool wearCoreRenderPetIcon(uint32_t *argbOut, int size);
+std::vector<uint8_t> wearCoreExportSave();
+bool wearCoreMergeRemoteSave(const uint8_t *data, size_t len, bool remoteIsNewer);
+void wearCoreReloadFromDisk();

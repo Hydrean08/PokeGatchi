@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,8 +34,12 @@ import com.tamapoke.mobile.ui.theme.TamaColors
 @Composable
 fun SettingsScreen(
     pet: PetSnapshot,
+    watchStatus: String,
+    syncMessage: String,
     onToggleSteps: (Boolean) -> Unit,
     onToggleNotifs: (Boolean) -> Unit,
+    onCheckWatch: () -> Unit,
+    onSyncNow: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     Column(
@@ -98,10 +105,23 @@ fun SettingsScreen(
         }
 
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Home Screen Widget & Watch Sync", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TamaColors.InkDark)
-                Text("• Long-press your phone home screen → Widgets → TamaPoke Partner to add a live sprite & stat widget.", fontSize = 12.sp, color = TamaColors.InkMuted)
-                Text("• Package ID matches the Wear OS app (com.tamapoke.watch) for Phase 2 Watch Data Layer sync.", fontSize = 12.sp, color = TamaColors.InkMuted)
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Watch Sync (Wear Data Layer)", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TamaColors.InkDark)
+                Text(watchStatus, fontSize = 12.sp, color = TamaColors.CobaltBlue, fontWeight = FontWeight.SemiBold)
+                if (syncMessage.isNotEmpty()) {
+                    Text(syncMessage, fontSize = 12.sp, color = TamaColors.EmeraldOk)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onSyncNow,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = TamaColors.CobaltBlue),
+                    ) { Text("Sync Now", fontWeight = FontWeight.Bold) }
+                    OutlinedButton(onClick = onCheckWatch, modifier = Modifier.weight(1f)) {
+                        Text("Check Watch")
+                    }
+                }
+                Text("Home Screen Widget: long-press home screen → Widgets → TamaPoke Partner.", fontSize = 12.sp, color = TamaColors.InkMuted)
             }
         }
     }

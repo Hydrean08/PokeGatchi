@@ -1,6 +1,10 @@
 package com.tamapoke.mobile
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
@@ -32,12 +36,20 @@ import androidx.core.content.ContextCompat
 import com.tamapoke.mobile.engine.BattleSnapshot
 import com.tamapoke.mobile.engine.PetSnapshot
 import com.tamapoke.mobile.engine.TamaPokeEngine
+import com.tamapoke.mobile.multiplayer.BluetoothBattleTransport
+import com.tamapoke.mobile.multiplayer.LanBattleTransport
+import com.tamapoke.mobile.multiplayer.LinkBattleController
+import com.tamapoke.mobile.multiplayer.LinkBattleUiState
+import com.tamapoke.mobile.multiplayer.LinkMode
+import com.tamapoke.mobile.multiplayer.PeerDevice
 import com.tamapoke.mobile.platform.PhoneNotificationScheduler
+import com.tamapoke.mobile.platform.PhoneWearSyncClient
 import com.tamapoke.mobile.platform.StepTracker
 import com.tamapoke.mobile.platform.TamaPokeWidgetProvider
 import com.tamapoke.mobile.platform.WidgetStateStore
 import com.tamapoke.mobile.ui.screens.BattleScreen
 import com.tamapoke.mobile.ui.screens.HomeScreen
+import com.tamapoke.mobile.ui.screens.LinkLobbySheet
 import com.tamapoke.mobile.ui.screens.PokedexScreen
 import com.tamapoke.mobile.ui.screens.SettingsScreen
 import com.tamapoke.mobile.ui.screens.StarterScreen
@@ -47,12 +59,33 @@ import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private lateinit var stepTracker: StepTracker
+    private lateinit var linkController: LinkBattleController
     private var petState by mutableStateOf(PetSnapshot())
     private var battleState by mutableStateOf(BattleSnapshot())
+    private var linkState by mutableStateOf(LinkBattleUiState())
+    private var activeLinkSheet by mutableStateOf(LinkMode.NONE)
+    private var watchStatus by mutableStateOf("Checking Watch connection…")
+    private var syncMessage by mutableStateOf("")
     private var activeSprite by mutableStateOf<Bitmap?>(null)
     private var foeSprite by mutableStateOf<Bitmap?>(null)
     private var selectedTab by mutableIntStateOf(0)
     private var startedAtMs = 0L
+
+    private val syncReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            syncMessage = "Synced latest progress from Watch"
+            refreshSnapshot()
+        }
+    }
+
+    private val btPermLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        val ok = grants.values.all { it }
+        if (ok) {
+            openBluetoothLobby()
+        } else {
+            Toast.makeText(this, "Bluetooth permissions denied", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private val stepsPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted && stepTracker.isSupported()) {
@@ -80,6 +113,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         startedAtMs = System.currentTimeMillis()
+        linkController = LinkBattleController(
+            onState = { st -> linkState = st },
+            onMatchRecorded = {
+                refreshSnapshot()
+                PhoneWearSyncClient.pushSave(this)
+            },
+        )
         stepTracker = StepTracker(this) { delta ->
             if (TamaPokeEngine.getOptions().first && delta > 0) {
                 TamaPokeEngine.addSteps(delta)
@@ -137,11 +177,46 @@ class MainActivity : ComponentActivity() {
             Box(modifier = Modifier.padding(innerPadding)) {
                 when (selectedTab) {
                     0 -> HomeScreen(petState, activeSprite) { refreshSnapshot() }
-                    1 -> BattleScreen(petState, battleState, activeSprite, foeSprite) { refreshSnapshot() }
+                    1 -> BattleScreen(
+                        pet = petState,
+                        battle = battleState,
+                        linkState = linkState,
+                        playerSprite = activeSprite,
+                        foeSprite = foeSprite,
+                        onOpenLink = ::openLinkSheet,
+                        onLinkAction = { linkController.chooseAction(it) },
+                        onLinkQuit = { linkController.quit(); activeLinkSheet = LinkMode.NONE },
+                        onRefresh = { refreshSnapshot() },
+                    )
                     2 -> PokedexScreen(petState)
-                    3 -> SettingsScreen(petState, ::onToggleSteps, ::onToggleNotifs) { refreshSnapshot() }
+                    3 -> SettingsScreen(
+                        pet = petState,
+                        watchStatus = watchStatus,
+                        syncMessage = syncMessage,
+                        onToggleSteps = ::onToggleSteps,
+                        onToggleNotifs = ::onToggleNotifs,
+                        onCheckWatch = { PhoneWearSyncClient.checkWatchStatus(this@MainActivity) { watchStatus = it } },
+                        onSyncNow = {
+                            syncMessage = "Syncing…"
+                            PhoneWearSyncClient.syncNow(this@MainActivity) { syncMessage = it; refreshSnapshot() }
+                        },
+                        onRefresh = { refreshSnapshot() },
+                    )
                 }
             }
+        }
+        if (activeLinkSheet != LinkMode.NONE && !linkState.isActive) {
+            LinkLobbySheet(
+                mode = activeLinkSheet,
+                state = linkState,
+                onHost = { startLinkHost(activeLinkSheet) },
+                onScan = { startLinkScan(activeLinkSheet) },
+                onJoinPeer = { peer -> joinLinkPeer(activeLinkSheet, peer) },
+                onJoinManual = { ip, port ->
+                    joinLinkPeer(LinkMode.LAN, PeerDevice("$ip:$port", ip, "$ip:$port", ip, port))
+                },
+                onDismiss = { activeLinkSheet = LinkMode.NONE; linkController.quit() },
+            )
         }
     }
 
@@ -149,6 +224,16 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         TamaPokeEngine.resume()
         PhoneNotificationScheduler.cancelAll(this, false)
+        val filter = IntentFilter(PhoneWearSyncClient.ACTION_SAVE_SYNCED)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(syncReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(syncReceiver, filter)
+        PhoneWearSyncClient.checkWatchStatus(this) { watchStatus = it }
+        PhoneWearSyncClient.pullLatest(this) { merged ->
+            if (merged) runOnUiThread {
+                syncMessage = "Synced latest progress from Watch"
+                refreshSnapshot()
+            }
+        }
         syncOptionsWithPermissions()
         if (TamaPokeEngine.getOptions().first) stepTracker.start()
         refreshSnapshot()
@@ -156,13 +241,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         stepTracker.stop()
+        try { unregisterReceiver(syncReceiver) } catch (_: IllegalArgumentException) {}
         TamaPokeEngine.pause()
         refreshSnapshot()
         publishWidgetAndAlerts()
+        PhoneWearSyncClient.pushSave(this)
         super.onPause()
     }
 
     override fun onDestroy() {
+        linkController.quit()
         TamaPokeEngine.releaseAudio()
         super.onDestroy()
     }
@@ -172,8 +260,8 @@ class MainActivity : ComponentActivity() {
         val battle = TamaPokeEngine.readBattleSnapshot()
         val tMs = ((System.currentTimeMillis() - startedAtMs) and 0x7FFFFFFFL).toInt()
         val act = when {
-            battle.isOpen && battle.playerAnimAtk -> TamaPokeEngine.ACT_ATTACK
-            battle.isOpen && battle.playerAnimHurt -> TamaPokeEngine.ACT_HURT
+            (battle.isOpen && battle.playerAnimAtk) || linkState.playerAnimAtk -> TamaPokeEngine.ACT_ATTACK
+            (battle.isOpen && battle.playerAnimHurt) || linkState.playerAnimHurt -> TamaPokeEngine.ACT_HURT
             pet.sleeping -> TamaPokeEngine.ACT_SLEEP
             pet.eating -> TamaPokeEngine.ACT_EAT
             pet.fullness < 25 || pet.joy < 25 || pet.hygiene < 25 -> TamaPokeEngine.ACT_HURT
@@ -258,4 +346,45 @@ class MainActivity : ComponentActivity() {
     private fun hasNotifPermission(): Boolean =
         Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    private fun openLinkSheet(mode: LinkMode) {
+        if (mode == LinkMode.BLUETOOTH && !hasBtPermissions()) {
+            if (Build.VERSION.SDK_INT >= 31) {
+                btPermLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
+                return
+            }
+        }
+        if (mode == LinkMode.BLUETOOTH) openBluetoothLobby()
+        else {
+            activeLinkSheet = LinkMode.LAN
+            startLinkScan(LinkMode.LAN)
+        }
+    }
+
+    private fun openBluetoothLobby() {
+        activeLinkSheet = LinkMode.BLUETOOTH
+        startLinkScan(LinkMode.BLUETOOTH)
+    }
+
+    private fun startLinkHost(mode: LinkMode) {
+        activeLinkSheet = LinkMode.NONE
+        linkController.host(newTransportFor(mode), mode, petState)
+    }
+
+    private fun startLinkScan(mode: LinkMode) {
+        linkController.startDiscovery(newTransportFor(mode), mode)
+    }
+
+    private fun joinLinkPeer(mode: LinkMode, peer: PeerDevice) {
+        activeLinkSheet = LinkMode.NONE
+        linkController.join(newTransportFor(mode), mode, peer, petState)
+    }
+
+    private fun newTransportFor(mode: LinkMode) =
+        if (mode == LinkMode.LAN) LanBattleTransport(this) else BluetoothBattleTransport(this)
+
+    private fun hasBtPermissions(): Boolean =
+        Build.VERSION.SDK_INT < 31 ||
+            (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED)
 }

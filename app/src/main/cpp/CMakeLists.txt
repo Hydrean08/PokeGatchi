@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_library(tamapoke_wear SHARED
     wear_shim/arduino_wear.cpp
     wear_shim/prefs_store_wear.cpp
+    wear_shim/prefs_sync_merge.cpp
     wear_shim/preferences_wear.cpp
     wear_shim/gfx_wear.cpp
     wear_shim/gfx_geom_wear.cpp

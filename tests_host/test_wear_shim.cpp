@@ -1,4 +1,5 @@
 #include "wear_bridge.h"
+#include "prefs_sync_merge.h"
 #include "Arduino.h"
 #include "Preferences.h"
 #include "types_gen1.h"
@@ -183,6 +184,56 @@ int main() {
   assert(p.getUInt("stpd", 0) == 500);
   assert(p.getUChar("tspe", 0) >= 1);
   p.end();
+
+  // Test Wear/Phone save merge via prefs_sync_merge
+  char remoteDir[] = "/tmp/tamapoke_remote_XXXXXX";
+  assert(::mkdtemp(remoteDir) != nullptr);
+  wearPrefsResetMemory();
+  wearPrefsSetDir(remoteDir);
+  {
+    Preferences rp;
+    assert(rp.begin("tamapoke", false));
+    rp.putUChar("init", 1);
+    rp.putShort("dexn", 25);
+    rp.putUShort("bwin", 7);
+    rp.putUShort("ghi", 42);
+    rp.putBool("wstep", false);
+    rp.putBool("wntf", false);
+    uint8_t rDex[19] = {};
+    uint8_t rSh[19] = {};
+    rDex[(25 - 1) >> 3] |= static_cast<uint8_t>(1u << ((25 - 1) & 7));
+    rSh[(25 - 1) >> 3] |= static_cast<uint8_t>(1u << ((25 - 1) & 7));
+    rp.putBytes("dexreg", rDex, sizeof(rDex));
+    rp.putBytes("dexsh", rSh, sizeof(rSh));
+    rp.end();
+  }
+  std::vector<uint8_t> remoteBlob = wearPrefsExportBlob();
+  assert(!remoteBlob.empty());
+
+  wearPrefsResetMemory();
+  wearPrefsSetDir(tmpDir);
+  assert(wearPrefsMergeBlob(remoteBlob.data(), remoteBlob.size(), true));
+
+  {
+    Preferences mp;
+    assert(mp.begin("tamapoke", true));
+    assert(mp.getShort("dexn", -1) == 25);
+    assert(mp.getUShort("bwin", 0) == 7);
+    assert(mp.getUShort("ghi", 0) == 42);
+    assert(mp.getBool("wstep", false) == true);
+    assert(mp.getBool("wntf", false) == true);
+    uint8_t mDex[19] = {};
+    uint8_t mSh[19] = {};
+    assert(mp.getBytes("dexreg", mDex, sizeof(mDex)) == sizeof(mDex));
+    assert(mp.getBytes("dexsh", mSh, sizeof(mSh)) == sizeof(mSh));
+    assert((mDex[(4 - 1) >> 3] & (1u << ((4 - 1) & 7))) != 0);
+    assert((mDex[(25 - 1) >> 3] & (1u << ((25 - 1) & 7))) != 0);
+    assert((mSh[(25 - 1) >> 3] & (1u << ((25 - 1) & 7))) != 0);
+    mp.end();
+  }
+
+  std::remove((std::string(remoteDir) + "/tamapoke_nvs.bin").c_str());
+  ::rmdir(remoteDir);
 
   std::remove((std::string(tmpDir) + "/starter.ppm").c_str());
   std::remove((std::string(tmpDir) + "/hatched.ppm").c_str());

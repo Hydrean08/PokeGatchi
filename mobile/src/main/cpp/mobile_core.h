@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 void mobileInit(const char *saveDir);
 void mobilePause();
@@ -36,6 +38,10 @@ void mobileGetNotifSchedule(int32_t out[6]);
 bool mobileStartBattle();
 void mobileBattleAction(int act);
 void mobileCloseBattle();
+void mobileRecordLinkBattleResult(bool won);
+void mobilePlaySfx(int id);
+std::vector<uint8_t> mobileExportSave();
+bool mobileMergeRemoteSave(const uint8_t *data, size_t len, bool remoteIsNewer);
 
 void mobileFillPetState(int32_t out[44]);
 void mobileFillBattleState(int32_t out[23]);

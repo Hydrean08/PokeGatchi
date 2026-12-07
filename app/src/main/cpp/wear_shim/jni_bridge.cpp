@@ -1,4 +1,6 @@
 #include "Arduino_GFX_Library.h"
+#include "Preferences.h"
+#include "prefs_sync_merge.h"
 #include "wear_bridge.h"
 
 #include <android/asset_manager_jni.h>
@@ -253,6 +255,46 @@ Java_com_tamapoke_watch_MainActivity_nativeRenderPetIcon(JNIEnv *env, jobject, j
   }
   delete[] buf;
   return arr;
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_tamapoke_watch_MainActivity_nativeExportSave(JNIEnv *env, jobject) {
+  std::vector<uint8_t> blob = wearCoreExportSave();
+  if (blob.empty()) return nullptr;
+  jbyteArray arr = env->NewByteArray(static_cast<jsize>(blob.size()));
+  if (arr) env->SetByteArrayRegion(arr, 0, static_cast<jsize>(blob.size()), reinterpret_cast<const jbyte *>(blob.data()));
+  return arr;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_tamapoke_watch_MainActivity_nativeMergeSave(JNIEnv *env, jobject, jbyteArray data, jboolean remoteIsNewer) {
+  if (!data) return JNI_FALSE;
+  jsize len = env->GetArrayLength(data);
+  if (len <= 0) return JNI_FALSE;
+  jbyte *ptr = env->GetByteArrayElements(data, nullptr);
+  bool ok = wearCoreMergeRemoteSave(reinterpret_cast<const uint8_t *>(ptr), static_cast<size_t>(len), remoteIsNewer == JNI_TRUE);
+  env->ReleaseByteArrayElements(data, ptr, JNI_ABORT);
+  return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_tamapoke_watch_MainActivity_nativeReloadFromDisk(JNIEnv *, jobject) {
+  wearCoreReloadFromDisk();
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_tamapoke_watch_WearSyncClient_nativeMergeSaveToDir(
+    JNIEnv *env, jclass, jstring filesDir, jbyteArray data, jboolean remoteIsNewer) {
+  if (!filesDir || !data) return JNI_FALSE;
+  const char *dir = env->GetStringUTFChars(filesDir, nullptr);
+  wearPrefsSetDir(dir);
+  env->ReleaseStringUTFChars(filesDir, dir);
+  jsize len = env->GetArrayLength(data);
+  if (len <= 0) return JNI_FALSE;
+  jbyte *ptr = env->GetByteArrayElements(data, nullptr);
+  bool ok = wearPrefsMergeBlob(reinterpret_cast<const uint8_t *>(ptr), static_cast<size_t>(len), remoteIsNewer == JNI_TRUE);
+  env->ReleaseByteArrayElements(data, ptr, JNI_ABORT);
+  return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 }  // extern "C"

@@ -38,6 +38,8 @@ import com.tamapoke.mobile.engine.BattleSnapshot
 import com.tamapoke.mobile.engine.PetSnapshot
 import com.tamapoke.mobile.engine.PokeTypeUi
 import com.tamapoke.mobile.engine.TamaPokeEngine
+import com.tamapoke.mobile.multiplayer.LinkBattleUiState
+import com.tamapoke.mobile.multiplayer.LinkMode
 import com.tamapoke.mobile.ui.components.PixelSprite
 import com.tamapoke.mobile.ui.components.StatMeter
 import com.tamapoke.mobile.ui.components.TypePairRow
@@ -174,14 +176,27 @@ private fun BattleControls(
 
 @Composable
 fun BattleScreen(
-    pet: PetSnapshot, battle: BattleSnapshot, playerSprite: Bitmap?, foeSprite: Bitmap?, onRefresh: () -> Unit
+    pet: PetSnapshot,
+    battle: BattleSnapshot,
+    linkState: LinkBattleUiState,
+    playerSprite: Bitmap?,
+    foeSprite: Bitmap?,
+    onOpenLink: (LinkMode) -> Unit,
+    onLinkAction: (Int) -> Unit,
+    onLinkQuit: () -> Unit,
+    onRefresh: () -> Unit,
 ) {
-    if (battle.isOpen) BattleArena(pet, battle, playerSprite, foeSprite, onRefresh)
-    else BattleLobby(pet, playerSprite, onRefresh)
+    when {
+        linkState.isActive -> LinkBattleArena(linkState, playerSprite, onLinkAction, onLinkQuit)
+        battle.isOpen -> BattleArena(pet, battle, playerSprite, foeSprite, onRefresh)
+        else -> BattleLobby(pet, playerSprite, onOpenLink, onRefresh)
+    }
 }
 
 @Composable
-private fun BattleLobby(pet: PetSnapshot, playerSprite: Bitmap?, onRefresh: () -> Unit) {
+private fun BattleLobby(
+    pet: PetSnapshot, playerSprite: Bitmap?, onOpenLink: (LinkMode) -> Unit, onRefresh: () -> Unit
+) {
     val detail = remember(pet.speciesId) { TamaPokeEngine.readDexDetail(pet.speciesId) }
     val bossIn = 5 - (pet.battleStreak % 5)
     val canFight = !pet.isEgg && !pet.sleeping && pet.energy >= 10 && pet.ceremony == 0
@@ -224,9 +239,25 @@ private fun BattleLobby(pet: PetSnapshot, playerSprite: Bitmap?, onRefresh: () -
             }
         }
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("LAN & Bluetooth Battles (Coming Next)", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TamaColors.InkDark)
-                Text("Phase 2 adds Wear Data Layer watch sync; Phase 3 adds local Wi-Fi & Bluetooth multiplayer battles between phones.", fontSize = 13.sp, color = TamaColors.InkMuted)
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("2-Player Link Battles", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TamaColors.InkDark)
+                Text("Battle another phone nearby over the same Wi-Fi network or paired Bluetooth.", fontSize = 13.sp, color = TamaColors.InkMuted)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = { onOpenLink(LinkMode.LAN) },
+                        enabled = !pet.isEgg,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = TamaColors.EmeraldOk),
+                    ) { Text("LAN Wi-Fi", fontWeight = FontWeight.Bold) }
+                    Button(
+                        onClick = { onOpenLink(LinkMode.BLUETOOTH) },
+                        enabled = !pet.isEgg,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = TamaColors.AmberWarn),
+                    ) { Text("Bluetooth", fontWeight = FontWeight.Bold, color = TamaColors.InkDark) }
+                }
             }
         }
     }

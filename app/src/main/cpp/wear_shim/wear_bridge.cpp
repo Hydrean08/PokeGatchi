@@ -3,6 +3,7 @@
 #include "Arduino.h"
 #include "Arduino_GFX_Library.h"
 #include "Preferences.h"
+#include "prefs_sync_merge.h"
 #include "TouchDrvCSTXXX.hpp"
 #include "audio.h"
 #include "rtcbat.h"
@@ -335,4 +336,25 @@ bool wearCoreRenderPetIcon(uint32_t *argbOut, int size) {
     }
   }
   return true;
+}
+
+std::vector<uint8_t> wearCoreExportSave() {
+  if (gInitialized) wearPrefsFlush();
+  return wearPrefsExportBlob();
+}
+
+bool wearCoreMergeRemoteSave(const uint8_t *data, size_t len, bool remoteIsNewer) {
+  if (!wearPrefsMergeBlob(data, len, remoteIsNewer)) return false;
+  if (gInitialized) wearCoreReloadFromDisk();
+  return true;
+}
+
+void wearCoreReloadFromDisk() {
+  if (!gInitialized) return;
+  pet.begin();
+  loadWearOptions();
+  ensureMon();
+  screenKeyValid = false;
+  galleryDirty = true;
+  lastRender = millis() - 200u;
 }
