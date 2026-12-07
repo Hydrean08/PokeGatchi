@@ -58,6 +58,9 @@ data class PetSnapshot(
     val favDex: List<Int> = listOf(0, 0, 0),
     val boxCount: Int = 0,
     val farewellCount: Int = 0,
+    val gymBadges: Int = 0,
+    val trainerMedals: Int = 0,
+    val catchCount: Int = 0,
     val eggCracks: Int = 0,
     val eggRarity: Int = 1,
     val ceremony: Int = 0,
@@ -109,6 +112,9 @@ data class BattleSnapshot(
     val foeAnimAtk: Boolean = false,
     val foeAnimHurt: Boolean = false,
     val specialEffX4: Int = 4,
+    val gymIndex: Int = -1,
+    val canCatch: Boolean = false,
+    val caught: Boolean = false,
     val foeName: String = "",
     val logLine: String = "",
 ) {
@@ -163,4 +169,18 @@ data class BoxMonEntry(
     val medals: Int,
     val nick: String,
     val displayName: String,
+)
+
+data class KantoGymInfo(
+    val index: Int,
+    val leader: String,
+    val badge: String,
+    val speciesId: Int,
+    val level: Int,
+)
+
+data class TrainerAchievement(
+    val bit: Int,
+    val title: String,
+    val desc: String,
 )

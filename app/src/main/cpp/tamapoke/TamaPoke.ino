@@ -1243,12 +1243,15 @@ void onTap(int16_t x, int16_t y) {
       cardOpen = false;
       boxOpen = true;
       boxPage = 0;
-    } else if (cardPage == 1 && y >= 296 && y <= 344 && x >= 58 + UI_DX && x <= 226 + UI_DX) {
+    } else if (cardPage == 1 && y >= 294 && y <= 346 && x >= 54 + UI_DX && x <= 166 + UI_DX) {
       cardOpen = false;
       startSack();
-    } else if (cardPage == 1 && y >= 296 && y <= 344 && x >= 240 + UI_DX && x <= 408 + UI_DX) {
+    } else if (cardPage == 1 && y >= 294 && y <= 346 && x >= 177 + UI_DX && x <= 289 + UI_DX) {
       cardOpen = false;
       startBattle();
+    } else if (cardPage == 1 && y >= 294 && y <= 346 && x >= 300 + UI_DX && x <= 412 + UI_DX) {
+      cardOpen = false;
+      startGymBattle(nextKantoGym());
     } else {
       cardOpen = false;
     }
@@ -1669,6 +1672,7 @@ static uint32_t screenKey() {
                         (uint32_t)pet.fullness, (uint32_t)pet.joy, (uint32_t)pet.energy, (uint32_t)pet.hygiene,
                         (uint32_t)pet.berryKnown, (uint32_t)pet.strHi, (uint32_t)pet.stepsToday,
                         (uint32_t)pet.stepGoalMask, (uint32_t)pet.memHi,
+                        (uint32_t)pet.gymBadges, (uint32_t)pet.trainerMedals, (uint32_t)pet.catchCount,
                         (uint32_t)pet.battleWins, (uint32_t)pet.battleStreak, (uint32_t)gLang })
       h = mixKey(h, v);
 #if BOARD_WEAR_OS
@@ -2799,6 +2803,13 @@ void renderCardProfile() {
   printT(bLbl);
 }
 
+int8_t nextKantoGym() {
+  for (int8_t i = 0; i < 8; i++) {
+    if (!(pet.gymBadges & (1u << i))) return i;
+  }
+  return 0;
+}
+
 // pagina 1: combate (4 barras + botones entrenar/batalla)
 void renderCardStats() {
   gfx->setTextColor(UI_INK);
@@ -2806,8 +2817,10 @@ void renderCardStats() {
   setCur(centerX(T(S_BATTLE), 3), 42);
   printT(T(S_BATTLE));
 
-  char rec[32];
-  snprintf(rec, sizeof(rec), "Wins:%u  Best:%u", pet.battleWins, pet.battleBestStreak);
+  int badgeCnt = 0;
+  for (int i = 0; i < 8; i++) if (pet.gymBadges & (1u << i)) badgeCnt++;
+  char rec[36];
+  snprintf(rec, sizeof(rec), "Wins:%u  Badges:%d/8", pet.battleWins, badgeCnt);
   gfx->setTextColor(UI_TRACK);
   setSize(2);
   setCur(centerX(rec, 2), 80);
@@ -2818,19 +2831,22 @@ void renderCardStats() {
   drawCardStat(202, T(S_STAT_SPE), pet.speStat(), 260, UI_BAR_WARN);
   drawCardStat(244, T(S_STAT_WGT), pet.weight, 100, 0xB3C8);
 
-  // botones: entrenar fuerza (izq) y batalla (der)
-  gfx->fillRoundRect(58 + UI_DX, 298, 168, 44, 12, UI_BAR_BAD);
+  gfx->fillRoundRect(54 + UI_DX, 298, 112, 44, 12, UI_BAR_BAD);
   gfx->setTextColor(UI_BG_DAY);
   setSize(2);
-  setCur(58 + UI_DX + (168 - textW("TRAIN STR", 2)) / 2, 313);
-  printT("TRAIN STR");
+  setCur(54 + UI_DX + (112 - textW("TRAIN", 2)) / 2, 313);
+  printT("TRAIN");
 
   bool canFight = !pet.sleeping && pet.energy >= 10;
-  gfx->fillRoundRect(240 + UI_DX, 298, 168, 44, 12, canFight ? 0x4C98 : UI_TRACK);
+  gfx->fillRoundRect(177 + UI_DX, 298, 112, 44, 12, canFight ? 0x4C98 : UI_TRACK);
   gfx->setTextColor(UI_BG_DAY);
-  setSize(2);
-  setCur(240 + UI_DX + (168 - textW("BATTLE!", 2)) / 2, 313);
-  printT("BATTLE!");
+  setCur(177 + UI_DX + (112 - textW("WILD", 2)) / 2, 313);
+  printT("WILD");
+
+  gfx->fillRoundRect(300 + UI_DX, 298, 112, 44, 12, canFight ? UI_BAR_WARN : UI_TRACK);
+  gfx->setTextColor(canFight ? UI_INK : UI_BG_DAY);
+  setCur(300 + UI_DX + (112 - textW("GYM", 2)) / 2, 313);
+  printT("GYM");
 }
 
 // pagina 2: medallas con etiqueta descriptiva
@@ -2861,6 +2877,14 @@ void renderCardMedals() {
     setCur(x + 44, y + 14);
     printT(medalDesc(i));
   }
+  int trCnt = 0;
+  for (int i = 0; i < 30; i++) if (pet.trainerMedals & (1u << i)) trCnt++;
+  char tb[24];
+  snprintf(tb, sizeof(tb), "Trainer: %d/30", trCnt);
+  gfx->setTextColor(0x4C98);
+  setSize(2);
+  setCur(centerX(tb, 2), 332);
+  printT(tb);
 }
 
 // pagina 3: progreso (nivel, evolucion, descuidos) — saca a la luz mecanicas

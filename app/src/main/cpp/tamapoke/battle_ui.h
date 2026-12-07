@@ -24,6 +24,20 @@ void startBattle() {
   lastRender = millis() - 200u;
 }
 
+void startGymBattle(int8_t gymIdx) {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony != CER_NONE || pet.energy < 10) {
+    sfxPlay(SFX_DENY);
+    return;
+  }
+  ensureMon();
+  battle.startGym(pet, gymIdx, millis());
+  if (!battle.isOpen()) return;
+  battleFoePmd.load(battle.foe.speciesId, battle.foe.shiny);
+  sfxPlay(SFX_TAP);
+  screenKeyValid = false;
+  lastRender = millis() - 200u;
+}
+
 static void drawBattleHpBar(int x, int y, int w, int h, uint16_t hp, uint16_t maxHp) {
   gfx->fillRoundRect(x, y, w, h, 4, UI_TRACK);
   uint16_t pct = maxHp > 0 ? (uint16_t)((uint32_t)hp * 100U / maxHp) : 0;
@@ -68,17 +82,19 @@ void renderBattle() {
 
   const char *fType = TYPE_NAMES[battle.foe.type1];
   int fBadgeW = textW(fType, 1) + 14;
-  int fBadgeX = battle.isBoss ? (CX - fBadgeW - 4) : (CX - fBadgeW / 2);
+  bool hasTag = battle.isBoss || battle.gymIndex >= 0;
+  int fBadgeX = hasTag ? (CX - fBadgeW - 4) : (CX - fBadgeW / 2);
   gfx->fillRoundRect(fBadgeX, 46, fBadgeW, 14, 4, TYPE_COLORS[battle.foe.type1]);
   gfx->setTextColor(UI_WHITE);
   setSize(1);
   setCur(fBadgeX + 7, 49);
   printT(fType);
-  if (battle.isBoss) {
-    gfx->fillRoundRect(CX + 4, 46, 42, 14, 4, UI_BAR_BAD);
+  if (hasTag) {
+    const char *tag = battle.gymIndex >= 0 ? "GYM" : "BOSS";
+    gfx->fillRoundRect(CX + 4, 46, 42, 14, 4, battle.gymIndex >= 0 ? 0x4C98 : UI_BAR_BAD);
     gfx->setTextColor(UI_WHITE);
     setCur(CX + 13, 49);
-    printT("BOSS");
+    printT(tag);
   }
   drawBattleHpBar(128 + UI_DX, 64, 210, 14, battle.foe.hp, battle.foe.maxHp);
 
@@ -116,8 +132,14 @@ void renderBattle() {
   printT(battle.logLine);
 
   if (battle.phase == B_VICTORY || battle.phase == B_DEFEAT) {
-    drawBattleBtn(86 + UI_DX, 328, 140, 50, "NEXT", UI_BAR_OK, UI_BG_DAY);
-    drawBattleBtn(240 + UI_DX, 328, 140, 50, "EXIT", UI_WHITE, UI_INK);
+    if (battle.canCatch) {
+      drawBattleBtn(58 + UI_DX, 328, 110, 50, "CATCH", UI_BAR_WARN, UI_INK);
+      drawBattleBtn(178 + UI_DX, 328, 110, 50, "NEXT", UI_BAR_OK, UI_BG_DAY);
+      drawBattleBtn(298 + UI_DX, 328, 110, 50, "EXIT", UI_WHITE, UI_INK);
+    } else {
+      drawBattleBtn(86 + UI_DX, 328, 140, 50, "NEXT", UI_BAR_OK, UI_BG_DAY);
+      drawBattleBtn(240 + UI_DX, 328, 140, 50, "EXIT", UI_WHITE, UI_INK);
+    }
   } else {
     bool ready = (battle.phase == B_INPUT);
     drawBattleBtn(58 + UI_DX, 312, 168, 44, "TACKLE", ready ? UI_WHITE : UI_TRACK, UI_INK);
@@ -135,14 +157,24 @@ void battleTap(int16_t x, int16_t y) {
   if (!battle.isOpen()) return;
   if (battle.phase == B_VICTORY || battle.phase == B_DEFEAT) {
     if (y >= 328 && y <= 378) {
-      if (x >= 86 + UI_DX && x <= 226 + UI_DX) {
-        if (pet.energy >= 10) startBattle();
-        else closeBattle();
-        return;
-      }
-      if (x >= 240 + UI_DX && x <= 380 + UI_DX) {
-        closeBattle();
-        return;
+      if (battle.canCatch) {
+        if (x >= 58 + UI_DX && x <= 168 + UI_DX) { battle.tryCatchFoe(pet); return; }
+        if (x >= 178 + UI_DX && x <= 288 + UI_DX) {
+          if (pet.energy >= 10) startBattle(); else closeBattle();
+          return;
+        }
+        if (x >= 298 + UI_DX && x <= 408 + UI_DX) { closeBattle(); return; }
+      } else {
+        if (x >= 86 + UI_DX && x <= 226 + UI_DX) {
+          if (pet.energy >= 10) {
+            if (battle.gymIndex >= 0) startGymBattle((battle.gymIndex + 1) % KANTO_GYM_COUNT);
+            else startBattle();
+          } else {
+            closeBattle();
+          }
+          return;
+        }
+        if (x >= 240 + UI_DX && x <= 380 + UI_DX) { closeBattle(); return; }
       }
     }
     return;

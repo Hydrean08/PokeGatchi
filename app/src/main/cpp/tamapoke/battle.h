@@ -34,11 +34,24 @@ struct BattleFighter {
   bool guarding = false;
 };
 
+struct KantoGym {
+  const char *leader;
+  const char *badge;
+  int16_t speciesId;
+  uint8_t level;
+};
+
+constexpr int KANTO_GYM_COUNT = 8;
+const KantoGym *getKantoGyms();
+
 struct BattleState {
   BattlePhase phase = B_INACTIVE;
   BattleFighter player;
   BattleFighter foe;
+  int8_t gymIndex = -1;
   bool isBoss = false;
+  bool canCatch = false;
+  bool caught = false;
   bool playerFirst = true;
   bool rewardApplied = false;
   uint8_t playerAct = BACT_TACKLE;
@@ -52,6 +65,8 @@ struct BattleState {
 
   bool isOpen() const { return phase != B_INACTIVE; }
   void start(const Pet &pet, uint32_t nowMs);
+  void startGym(const Pet &pet, int8_t gymIdx, uint32_t nowMs);
+  bool tryCatchFoe(Pet &pet);
   void chooseAction(BattleAction act, Pet &pet, uint32_t nowMs);
   void update(Pet &pet, uint32_t nowMs);
   void close();

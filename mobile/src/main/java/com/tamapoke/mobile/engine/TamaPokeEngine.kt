@@ -28,6 +28,48 @@ object TamaPokeEngine {
 
     val LANG_LABELS = listOf("ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO", "NL")
     val MEDAL_LABELS = listOf("Lv.10", "Lv.25", "Lv.50", "Fav Berry", "7d Streak", "Max Bond", "Final Form", "Fit")
+    val KANTO_GYMS = listOf(
+        KantoGymInfo(0, "Brock", "Boulder", 95, 14),
+        KantoGymInfo(1, "Misty", "Cascade", 121, 21),
+        KantoGymInfo(2, "Lt. Surge", "Thunder", 26, 24),
+        KantoGymInfo(3, "Erika", "Rainbow", 45, 29),
+        KantoGymInfo(4, "Koga", "Soul", 110, 43),
+        KantoGymInfo(5, "Sabrina", "Marsh", 65, 43),
+        KantoGymInfo(6, "Blaine", "Volcano", 59, 47),
+        KantoGymInfo(7, "Giovanni", "Earth", 112, 50),
+    )
+    val TRAINER_ACHIEVEMENTS = listOf(
+        TrainerAchievement(0, "First Victory", "Win 1 battle"),
+        TrainerAchievement(1, "Challenger", "Win 5 battles"),
+        TrainerAchievement(2, "Ace Battler", "Win 25 battles"),
+        TrainerAchievement(3, "Battle Legend", "Win 50 battles"),
+        TrainerAchievement(4, "Hot Streak", "Reach a 5-win streak"),
+        TrainerAchievement(5, "Unstoppable", "Reach a 10-win streak"),
+        TrainerAchievement(6, "First Catch", "Catch 1 wild Pokémon"),
+        TrainerAchievement(7, "Collector", "Catch 10 wild Pokémon"),
+        TrainerAchievement(8, "Ranger", "Catch 25 wild Pokémon"),
+        TrainerAchievement(9, "Boulder Badge", "Defeat Brock"),
+        TrainerAchievement(10, "Cascade Badge", "Defeat Misty"),
+        TrainerAchievement(11, "Thunder Badge", "Defeat Lt. Surge"),
+        TrainerAchievement(12, "Rainbow Badge", "Defeat Erika"),
+        TrainerAchievement(13, "Soul Badge", "Defeat Koga"),
+        TrainerAchievement(14, "Marsh Badge", "Defeat Sabrina"),
+        TrainerAchievement(15, "Volcano Badge", "Defeat Blaine"),
+        TrainerAchievement(16, "Earth Badge", "Defeat Giovanni"),
+        TrainerAchievement(17, "Indigo Champ", "Earn all 8 Kanto Badges"),
+        TrainerAchievement(18, "First Entry", "Register 1 species"),
+        TrainerAchievement(19, "Research Aide", "Register 25 species"),
+        TrainerAchievement(20, "Dex Scholar", "Register 50 species"),
+        TrainerAchievement(21, "Kanto Expert", "Register 100 species"),
+        TrainerAchievement(22, "Dex Master", "Complete all 151 species"),
+        TrainerAchievement(23, "Shiny Hunter", "Register a Shiny Pokémon"),
+        TrainerAchievement(24, "Warm Goodbye", "Complete 1 3-day Farewell"),
+        TrainerAchievement(25, "Veteran Guide", "Complete 5 3-day Farewells"),
+        TrainerAchievement(26, "Box Keeper", "Hold 5+ Pokémon in Box"),
+        TrainerAchievement(27, "7-Day Carer", "Reach a 7-day care streak"),
+        TrainerAchievement(28, "5K Walker", "Hit 5,000 steps in a day"),
+        TrainerAchievement(29, "Arcade Star", "15+ Ball Juggle & 60+ Memory"),
+    )
 
     private val audioPlayer = AudioSynthPlayer()
     private var initialized = false
@@ -111,6 +153,8 @@ object TamaPokeEngine {
     fun getNotifSchedule(): IntArray = nativeGetNotifSchedule() ?: IntArray(6)
 
     fun startBattle(): Boolean = nativeStartBattle()
+    fun startGymBattle(gymIdx: Int): Boolean = nativeStartGymBattle(gymIdx)
+    fun catchBattleFoe(): Boolean = nativeCatchBattleFoe()
     fun battleAction(action: Int) = nativeBattleAction(action)
     fun closeBattle() = nativeCloseBattle()
     fun recordLinkBattleResult(won: Boolean) = nativeRecordLinkBattleResult(won)
@@ -126,7 +170,7 @@ object TamaPokeEngine {
 
     fun readPetSnapshot(): PetSnapshot {
         val a = nativeGetPetState() ?: return PetSnapshot()
-        if (a.size < 51) return PetSnapshot()
+        if (a.size < 54) return PetSnapshot()
         val f = a[43]
         return PetSnapshot(
             speciesId = a[0], level = a[1], fullness = a[2], joy = a[3], energy = a[4],
@@ -138,6 +182,7 @@ object TamaPokeEngine {
             stepsToday = a[27], stepGoalMask = a[44], memHi = a[45],
             favDex = listOf(a[46], a[47], a[48]),
             boxCount = a[49], farewellCount = a[50],
+            gymBadges = a[51], trainerMedals = a[52], catchCount = a[53],
             eggCracks = a[28], eggRarity = a[29], ceremony = a[30],
             awaitingStarter = a[31] != 0, isEgg = a[32] != 0, sleeping = a[33] != 0,
             shiny = a[34] != 0, eating = a[35] != 0, showHeart = a[36] != 0,
@@ -158,7 +203,7 @@ object TamaPokeEngine {
 
     fun readBattleSnapshot(): BattleSnapshot {
         val a = nativeGetBattleState() ?: return BattleSnapshot()
-        if (a.size < 23) return BattleSnapshot()
+        if (a.size < 26) return BattleSnapshot()
         return BattleSnapshot(
             phase = a[0], isBoss = a[1] != 0, playerSpeciesId = a[2], playerLevel = a[3],
             playerHp = a[4], playerMaxHp = a[5], playerType1 = a[6], playerType2 = a[7],
@@ -167,7 +212,7 @@ object TamaPokeEngine {
             foeType2 = a[15], foeCharges = a[16], foeShiny = a[17] != 0,
             playerAnimAtk = a[18] != 0, playerAnimHurt = a[19] != 0,
             foeAnimAtk = a[20] != 0, foeAnimHurt = a[21] != 0,
-            specialEffX4 = a[22],
+            specialEffX4 = a[22], gymIndex = a[23], canCatch = a[24] != 0, caught = a[25] != 0,
             foeName = if (a[10] in 1..151) nativeGetSpeciesName(a[10]) else "",
             logLine = nativeGetBattleLog(),
         )
@@ -257,6 +302,8 @@ object TamaPokeEngine {
     private external fun nativeSetLang(lang: Int)
     private external fun nativeGetNotifSchedule(): IntArray?
     private external fun nativeStartBattle(): Boolean
+    private external fun nativeStartGymBattle(gymIdx: Int): Boolean
+    private external fun nativeCatchBattleFoe(): Boolean
     private external fun nativeBattleAction(act: Int)
     private external fun nativeCloseBattle()
     private external fun nativeGetPetState(): IntArray?

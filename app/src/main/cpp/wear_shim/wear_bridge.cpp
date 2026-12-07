@@ -59,6 +59,9 @@ uint64_t petFingerprint() {
   mix(static_cast<uint64_t>(pet.stepGoalMask));
   mix(static_cast<uint64_t>(pet.boxUsed));
   mix(static_cast<uint64_t>(pet.farewellCount));
+  mix(static_cast<uint64_t>(pet.gymBadges));
+  mix(static_cast<uint64_t>(pet.trainerMedals));
+  mix(static_cast<uint64_t>(pet.catchCount));
   for (int i = 0; i < MAX_FAV_DEX; i++) mix(static_cast<uint64_t>(pet.favDex[i]));
   for (int i = 0; i < 12 && pet.nick[i]; i++) mix(static_cast<uint8_t>(pet.nick[i]));
   return h;

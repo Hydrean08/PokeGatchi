@@ -315,6 +315,7 @@ void Pet::registerSpecies(int16_t dex) {
   if (dex < 1 || dex > 151) return;
   dexReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
   if (shiny) dexShinyReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
+  checkTrainerMedals();
 }
 
 // la racha y el vinculo mejoran el sorteo del huevo (0..~14)
@@ -371,7 +372,10 @@ void Pet::checkMedals() {
     newMedal = gained;
     medalUntil = millis() + 4000;
     if (!sleeping) sfxPlay(SFX_MEDAL);
+    checkTrainerMedals();
     save();
+  } else {
+    checkTrainerMedals();
   }
 }
 
@@ -446,6 +450,7 @@ bool Pet::archiveCurrentToBox() {
 bool Pet::addMonToBox(const BoxMon &mon) {
   if (boxUsed >= BOX_CAPACITY || mon.speciesId < 1 || mon.speciesId > DEX_COUNT) return false;
   box[boxUsed++] = mon;
+  checkTrainerMedals();
   save();
   return true;
 }
@@ -551,6 +556,61 @@ bool Pet::applyTrade(int slot, const BoxMon &incoming) {
   sfxPlay(SFX_MEDAL);
   save();
   return true;
+}
+
+void Pet::checkTrainerMedals() {
+  uint32_t tm = trainerMedals;
+  uint16_t reg = registeredCount();
+  if (battleWins >= 1) tm |= (1u << 0);
+  if (battleWins >= 5) tm |= (1u << 1);
+  if (battleWins >= 25) tm |= (1u << 2);
+  if (battleWins >= 50) tm |= (1u << 3);
+  if (battleBestStreak >= 5) tm |= (1u << 4);
+  if (battleBestStreak >= 10) tm |= (1u << 5);
+  if (catchCount >= 1) tm |= (1u << 6);
+  if (catchCount >= 10) tm |= (1u << 7);
+  if (catchCount >= 25) tm |= (1u << 8);
+  for (int i = 0; i < 8; i++) {
+    if (gymBadges & (1u << i)) tm |= (1u << (9 + i));
+  }
+  if ((gymBadges & 0xFFu) == 0xFFu) tm |= (1u << 17);
+  if (reg >= 1) tm |= (1u << 18);
+  if (reg >= 25) tm |= (1u << 19);
+  if (reg >= 50) tm |= (1u << 20);
+  if (reg >= 100) tm |= (1u << 21);
+  if (reg >= DEX_COUNT) tm |= (1u << 22);
+  for (int i = 1; i <= DEX_COUNT; i++) {
+    if (isShinyRegistered(i)) { tm |= (1u << 23); break; }
+  }
+  if (farewellCount >= 1) tm |= (1u << 24);
+  if (farewellCount >= 5) tm |= (1u << 25);
+  if (boxUsed >= 5) tm |= (1u << 26);
+  if (bestStreak >= 7) tm |= (1u << 27);
+  if ((stepGoalMask & STEP_GOAL_5K) != 0 || stepsToday >= 5000) tm |= (1u << 28);
+  if (gameHi >= 15 && memHi >= 60) tm |= (1u << 29);
+  trainerMedals = tm;
+}
+
+bool Pet::registerCaughtMon(const BoxMon &mon) {
+  if (mon.speciesId < 1 || mon.speciesId > DEX_COUNT) return false;
+  if (!addMonToBox(mon)) return false;
+  bool prevShiny = shiny;
+  shiny = (mon.shiny != 0);
+  registerSpecies(mon.speciesId);
+  shiny = prevShiny;
+  catchCount++;
+  checkTrainerMedals();
+  save();
+  return true;
+}
+
+void Pet::awardGymBadge(int8_t gymIdx) {
+  if (gymIdx < 0 || gymIdx >= 8) return;
+  gymBadges |= (1u << gymIdx);
+  if (trAtk < 100) trAtk++;
+  if (trDef < 100) trDef++;
+  checkTrainerMedals();
+  save();
 }
 
 void Pet::startRunaway() {
@@ -670,6 +730,7 @@ void Pet::playResult(uint16_t fullScore) {
   if (fullScore > gameHi) gameHi = fullScore;  // nuevo record
   addBond(2);
   registerCare();
+  checkTrainerMedals();
   save();
 }
 
@@ -683,6 +744,7 @@ void Pet::memoryGameResult(uint8_t pairsMatched, bool cleared) {
   if (score > memHi) memHi = score;
   if (matched > 0) addBond(cleared ? 3 : 2);
   registerCare();
+  checkTrainerMedals();
   save();
 }
 
@@ -823,6 +885,7 @@ void Pet::addSteps(uint32_t delta) {
     }
   }
   if (hitGoal) sfxPlay(SFX_MEDAL);
+  checkTrainerMedals();
 
   uint32_t remaining = delta;
   if (isEgg()) {
@@ -929,6 +992,9 @@ void Pet::save() {
   prefs.putUShort("farcnt", farewellCount);
   prefs.putUChar("boxcnt", boxUsed);
   if (boxUsed > 0) prefs.putBytes("boxbin", box, static_cast<size_t>(boxUsed) * sizeof(BoxMon));
+  prefs.putUInt("gbdg", gymBadges);
+  prefs.putUInt("tmed", trainerMedals);
+  prefs.putUShort("ctch", catchCount);
   prefs.putUShort("stpr", stepRemainder);
   prefs.putUShort("stps", speedStepRemainder);
   prefs.putString("nick", nick);
@@ -995,16 +1061,20 @@ void Pet::load() {
   farewellCount = prefs.getUShort("farcnt", 0);
   boxUsed = prefs.getUChar("boxcnt", 0);
   if (boxUsed > BOX_CAPACITY) boxUsed = BOX_CAPACITY;
-  std::memset(box, 0, sizeof(box));
+  for (auto &b : box) b = BoxMon{};
   if (boxUsed > 0) {
     size_t got = prefs.getBytes("boxbin", box, static_cast<size_t>(boxUsed) * sizeof(BoxMon));
     if (got < static_cast<size_t>(boxUsed) * sizeof(BoxMon)) {
       boxUsed = static_cast<uint8_t>(got / sizeof(BoxMon));
     }
   }
+  gymBadges = prefs.getUInt("gbdg", 0);
+  trainerMedals = prefs.getUInt("tmed", 0);
+  catchCount = prefs.getUShort("ctch", 0);
   stepRemainder = prefs.getUShort("stpr", 0);
   speedStepRemainder = prefs.getUShort("stps", 0);
   prefs.getString("nick", nick, sizeof(nick));
   // siembra: la mascota actual cuenta como criada (guardados antiguos)
   if (speciesId >= 1) registerSpecies(speciesId);
+  checkTrainerMedals();
 }

@@ -119,6 +119,9 @@ public:
   BoxMon box[BOX_CAPACITY] = {};
   uint8_t boxUsed = 0;
   uint16_t farewellCount = 0;
+  uint32_t gymBadges = 0;
+  uint32_t trainerMedals = 0;
+  uint16_t catchCount = 0;
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   void update(uint32_t nowMs);  // llamar en cada loop()
@@ -142,6 +145,9 @@ public:
   bool removeBoxSlot(uint8_t idx);
   bool swapWithBox(uint8_t idx);
   bool applyTrade(int slot, const BoxMon &incoming);
+  bool registerCaughtMon(const BoxMon &mon);
+  void awardGymBadge(int8_t gymIdx);
+  void checkTrainerMedals();
 
   // stats de combate: base real de gen 1 x genes + nivel + entrenamiento
   uint16_t atkStat() const;

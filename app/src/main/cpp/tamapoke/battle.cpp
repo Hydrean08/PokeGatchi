@@ -18,6 +18,17 @@ constexpr int16_t BOSS_POOL[] = {
     3, 6, 9, 59, 65, 68, 94, 130, 131, 135, 143, 144, 145, 146, 149, 150
 };
 
+constexpr KantoGym KANTO_GYMS[KANTO_GYM_COUNT] = {
+    { "BROCK",    "Boulder",  95,  14 },
+    { "MISTY",    "Cascade",  121, 21 },
+    { "SURGE",    "Thunder",  26,  24 },
+    { "ERIKA",    "Rainbow",  45,  29 },
+    { "KOGA",     "Soul",     110, 43 },
+    { "SABRINA",  "Marsh",    65,  43 },
+    { "BLAINE",   "Volcano",  59,  47 },
+    { "GIOVANNI", "Earth",    112, 50 },
+};
+
 uint16_t calcMaxHp(int16_t speciesId, uint16_t level) {
   const DexEntry &d = DEX_TBL[speciesId];
   return static_cast<uint16_t>(28U + (d.bHp * 3U) / 4U + level * 2U);
@@ -69,10 +80,15 @@ uint16_t calcDamage(const BattleFighter &atkF, const BattleFighter &defF,
 }
 }  // namespace
 
+const KantoGym *getKantoGyms() { return KANTO_GYMS; }
+
 void BattleState::start(const Pet &pet, uint32_t nowMs) {
   *this = BattleState{};
   if (pet.isEgg() || pet.speciesId < 1 || pet.speciesId > DEX_COUNT) return;
 
+  gymIndex = -1;
+  canCatch = false;
+  caught = false;
   isBoss = ((pet.battleStreak + 1U) % BOSS_INTERVAL) == 0;
   player.speciesId = pet.speciesId;
   player.level = pet.level();
@@ -108,6 +124,68 @@ void BattleState::start(const Pet &pet, uint32_t nowMs) {
   phaseUntil = nowMs;
   std::snprintf(logLine, sizeof(logLine), isBoss ? "BOSS %s appeared!" : "Wild %s appeared!",
                 dexName(foe.speciesId));
+}
+
+void BattleState::startGym(const Pet &pet, int8_t gIdx, uint32_t nowMs) {
+  *this = BattleState{};
+  if (pet.isEgg() || pet.speciesId < 1 || pet.speciesId > DEX_COUNT) return;
+  if (gIdx < 0 || gIdx >= KANTO_GYM_COUNT) return;
+
+  gymIndex = gIdx;
+  isBoss = true;
+  canCatch = false;
+  caught = false;
+  const KantoGym &gym = KANTO_GYMS[gIdx];
+
+  player.speciesId = pet.speciesId;
+  player.level = pet.level();
+  player.maxHp = calcMaxHp(player.speciesId, player.level);
+  player.hp = player.maxHp;
+  player.atk = std::max<uint16_t>(25, pet.atkStat());
+  player.def = std::max<uint16_t>(25, pet.defStat());
+  player.spe = std::max<uint16_t>(25, pet.speStat());
+  TypePair pt = dexTypes(player.speciesId);
+  player.type1 = pt.t1;
+  player.type2 = pt.t2;
+  player.charges = 2;
+  player.shiny = pet.shiny;
+
+  foe.speciesId = gym.speciesId;
+  foe.level = gym.level;
+  const DexEntry &fd = DEX_TBL[foe.speciesId];
+  uint16_t scalePct = 108;
+  foe.maxHp = static_cast<uint16_t>(calcMaxHp(foe.speciesId, foe.level) * scalePct / 100U);
+  foe.hp = foe.maxHp;
+  foe.atk = static_cast<uint16_t>((fd.bAtk + foe.level) * scalePct / 100U);
+  foe.def = static_cast<uint16_t>((fd.bDef + foe.level) * scalePct / 100U);
+  foe.spe = static_cast<uint16_t>((fd.bSpe + foe.level) * scalePct / 100U);
+  TypePair ft = dexTypes(foe.speciesId);
+  foe.type1 = ft.t1;
+  foe.type2 = ft.t2;
+  foe.charges = 2;
+  foe.shiny = false;
+
+  phase = B_INPUT;
+  phaseUntil = nowMs;
+  std::snprintf(logLine, sizeof(logLine), "GYM %s sends %s!", gym.leader, dexName(foe.speciesId));
+}
+
+bool BattleState::tryCatchFoe(Pet &pet) {
+  if (phase != B_VICTORY || gymIndex >= 0 || !canCatch || caught) return false;
+  BoxMon m;
+  m.speciesId = foe.speciesId;
+  m.ageMinutes = (foe.level > 1 ? static_cast<uint32_t>(foe.level - 1) : 0U) * MINUTES_PER_LEVEL;
+  m.geneAtk = static_cast<uint8_t>(90 + random(21));
+  m.geneDef = static_cast<uint8_t>(90 + random(21));
+  m.geneSpe = static_cast<uint8_t>(90 + random(21));
+  m.bond = 5;
+  m.shiny = foe.shiny ? 1 : 0;
+  if (!pet.registerCaughtMon(m)) return false;
+  canCatch = false;
+  caught = true;
+  sfxPlay(SFX_MEDAL);
+  std::snprintf(logLine, sizeof(logLine), "Caught %s into Box!", dexName(foe.speciesId));
+  return true;
 }
 
 uint8_t BattleState::pickFoeAction() const {
@@ -213,11 +291,20 @@ void BattleState::finishBattle(bool won, Pet &pet) {
   if (!rewardApplied) {
     rewardApplied = true;
     pet.battleResult(won, isBoss);
+    if (won && gymIndex >= 0) {
+      pet.awardGymBadge(gymIndex);
+    }
   }
   if (won) {
+    canCatch = (gymIndex < 0 && pet.boxUsed < BOX_CAPACITY);
     sfxPlay(SFX_MEDAL);
-    std::snprintf(logLine, sizeof(logLine), isBoss ? "BOSS WIN! +25XP +3ATK" : "WIN! +10XP +2ATK");
+    if (gymIndex >= 0) {
+      std::snprintf(logLine, sizeof(logLine), "%s Badge won!", KANTO_GYMS[gymIndex].badge);
+    } else {
+      std::snprintf(logLine, sizeof(logLine), isBoss ? "BOSS WIN! +25XP +3ATK" : "WIN! +10XP +2ATK");
+    }
   } else {
+    canCatch = false;
     sfxPlay(SFX_DENY);
     std::snprintf(logLine, sizeof(logLine), "Fainted! +4XP +1DEF");
   }

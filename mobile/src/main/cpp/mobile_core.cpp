@@ -115,8 +115,12 @@ void mobileResume() {
 void mobileTick() {
   if (!gInit) return;
   uint32_t now = millis();
+  BattlePhase prevPhase = gBattle.phase;
   gPet.update(now);
   gBattle.update(gPet, now);
+  if (prevPhase != gBattle.phase && (gBattle.phase == B_VICTORY || gBattle.phase == B_DEFEAT)) {
+    markLocalMutation();
+  }
   audioSetSleeping(gPet.sleeping);
   if (gPet.savePending()) {
     gPet.flushSave();
@@ -444,11 +448,35 @@ bool mobileStartBattle() {
   return true;
 }
 
+bool mobileStartGymBattle(int gymIdx) {
+  if (!gInit || gPet.isEgg() || gPet.sleeping || gPet.ceremony != CER_NONE || gPet.energy < 10) {
+    sfxPlay(SFX_DENY);
+    return false;
+  }
+  ensureActiveMon();
+  gBattle.startGym(gPet, static_cast<int8_t>(gymIdx), millis());
+  if (!gBattle.isOpen()) return false;
+  gFoePmd.unload();
+  gFoePmd.load(static_cast<uint8_t>(gBattle.foe.speciesId), false);
+  sfxPlay(SFX_TAP);
+  return true;
+}
+
+bool mobileCatchBattleFoe() {
+  if (!gInit || !gBattle.isOpen()) return false;
+  bool ok = gBattle.tryCatchFoe(gPet);
+  if (ok) {
+    markLocalMutation();
+    wearPrefsFlush();
+  }
+  return ok;
+}
+
 void mobileBattleAction(int act) {
   if (!gBattle.isOpen()) return;
   if (act < 0 || act > 2) return;
   gBattle.chooseAction(static_cast<BattleAction>(act), gPet, millis());
-  if (gPet.savePending()) {
+  if (gPet.savePending() || gBattle.phase == B_VICTORY || gBattle.phase == B_DEFEAT) {
     gPet.flushSave();
     markLocalMutation();
   }
@@ -460,9 +488,9 @@ void mobileCloseBattle() {
   gFoePmd.unload();
 }
 
-void mobileFillPetState(int32_t out[51]) {
+void mobileFillPetState(int32_t out[54]) {
   if (!out) return;
-  std::memset(out, 0, 51 * sizeof(int32_t));
+  std::memset(out, 0, 54 * sizeof(int32_t));
   if (!gInit) return;
 
   out[0] = gPet.speciesId;
@@ -518,12 +546,16 @@ void mobileFillPetState(int32_t out[51]) {
   out[48] = gPet.favDex[2];
   out[49] = gPet.boxUsed;
   out[50] = gPet.farewellCount;
+  out[51] = static_cast<int32_t>(gPet.gymBadges);
+  out[52] = static_cast<int32_t>(gPet.trainerMedals);
+  out[53] = gPet.catchCount;
 }
 
-void mobileFillBattleState(int32_t out[23]) {
+void mobileFillBattleState(int32_t out[26]) {
   if (!out) return;
-  std::memset(out, 0, 23 * sizeof(int32_t));
+  std::memset(out, 0, 26 * sizeof(int32_t));
   out[0] = gBattle.phase;
+  out[23] = -1;
   if (!gBattle.isOpen()) return;
   out[1] = gBattle.isBoss ? 1 : 0;
   out[2] = gBattle.player.speciesId;
@@ -547,6 +579,9 @@ void mobileFillBattleState(int32_t out[23]) {
   out[20] = gBattle.foeAnimAtk ? 1 : 0;
   out[21] = gBattle.foeAnimHurt ? 1 : 0;
   out[22] = typeEffectivenessX4(gBattle.player.type1, gBattle.foe.type1, gBattle.foe.type2);
+  out[23] = gBattle.gymIndex;
+  out[24] = gBattle.canCatch ? 1 : 0;
+  out[25] = gBattle.caught ? 1 : 0;
 }
 
 void mobileFillDexSummary(int32_t out[151]) {

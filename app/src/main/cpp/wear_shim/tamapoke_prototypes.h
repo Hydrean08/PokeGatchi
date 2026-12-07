@@ -51,6 +51,8 @@ void drawGameScene();
 void renderSack();
 void renderGame();
 void startBattle();
+void startGymBattle(int8_t gymIdx);
+int8_t nextKantoGym();
 void closeBattle();
 void renderBattle();
 void battleTap(int16_t x, int16_t y);

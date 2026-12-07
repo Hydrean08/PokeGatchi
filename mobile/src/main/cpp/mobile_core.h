@@ -49,6 +49,8 @@ void mobileSetLang(uint8_t lang);
 void mobileGetNotifSchedule(int32_t out[6]);
 
 bool mobileStartBattle();
+bool mobileStartGymBattle(int gymIdx);
+bool mobileCatchBattleFoe();
 void mobileBattleAction(int act);
 void mobileCloseBattle();
 void mobileRecordLinkBattleResult(bool won);
@@ -58,8 +60,8 @@ bool mobileMergeRemoteSave(const uint8_t *data, size_t len, bool remoteIsNewer);
 uint64_t mobileGetMutatedMs();
 void mobileReloadFromDisk();
 
-void mobileFillPetState(int32_t out[51]);
-void mobileFillBattleState(int32_t out[23]);
+void mobileFillPetState(int32_t out[54]);
+void mobileFillBattleState(int32_t out[26]);
 void mobileFillDexSummary(int32_t out[151]);
 void mobileFillDexDetail(int16_t dex, int32_t out[12]);
 

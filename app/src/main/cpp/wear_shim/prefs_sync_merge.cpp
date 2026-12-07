@@ -114,6 +114,13 @@ void mergeMaxU16(KvMap &dst, const KvMap &src, const char *k) {
   uint16_t rv = readU16(src, k, 0);
   if (rv > lv || dst.find(k) == dst.end()) writeVal<uint16_t>(dst, k, std::max(lv, rv));
 }
+
+void mergeOrU32(KvMap &dst, const KvMap &src, const char *k) {
+  if (src.find(k) == src.end()) return;
+  uint32_t lv = readU32(dst, k, 0);
+  uint32_t rv = readU32(src, k, 0);
+  writeVal<uint32_t>(dst, k, lv | rv);
+}
 }  // namespace
 
 std::vector<uint8_t> wearPrefsExportBlob() {
@@ -175,9 +182,11 @@ bool wearPrefsMergeBlob(const uint8_t *remoteData, size_t remoteLen, bool remote
 
   mergeBitmask(dst, src, "dexreg");
   mergeBitmask(dst, src, "dexsh");
-  for (const char *k : {"ghi", "mhi", "shi", "bstrk", "bwin", "bbst", "tmedal", "farcnt"}) {
+  for (const char *k : {"ghi", "mhi", "shi", "bstrk", "bwin", "bbst", "tmedal", "farcnt", "ctch"}) {
     mergeMaxU16(dst, src, k);
   }
+  mergeOrU32(dst, src, "gbdg");
+  mergeOrU32(dst, src, "tmed");
 
   uint32_t lDay = readU32(dst, "stpday", 0), rDay = readU32(src, "stpday", 0);
   uint32_t lSteps = readU32(dst, "stpd", 0), rSteps = readU32(src, "stpd", 0);

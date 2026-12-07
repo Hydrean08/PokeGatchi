@@ -2,10 +2,12 @@
 #include "prefs_sync_merge.h"
 #include "Arduino.h"
 #include "Preferences.h"
+#include "battle.h"
 #include "pet.h"
 #include "types_gen1.h"
 
 extern Pet pet;
+extern BattleState battle;
 
 #include <cassert>
 #include <cstdio>
@@ -160,17 +162,18 @@ int main() {
   assert(typeEffectivenessX4(T_NORMAL, T_GHOST, T_POISON) == 0);     // 0x vs Gengar
   assert(typeEffectivenessX4(T_FIRE, T_WATER, T_NONE) == 2);         // 0.5x vs Squirtle
 
-  // Open Stat Card -> Page 1 (Battle) -> Tap BATTLE! -> Execute Special + Guard -> Back closes Battle
+  // Open Stat Card -> Page 1 (Stats) -> Tap WILD (x=233, y=320) -> Execute Special + Guard -> Back closes Battle
   wearCoreTouch(0, 233, 340);
   wearCoreTouch(2, 233, 180);
   wearCoreTouch(1, 233, 100);
   stepMs(150);
   wearCoreRotary(1);  // Page 1: Battle
   stepMs(150);
-  wearCoreTouch(0, 320, 320);  // BATTLE! button
+  wearCoreTouch(0, 233, 320);  // WILD button
   stepMs(30);
-  wearCoreTouch(1, 320, 320);
+  wearCoreTouch(1, 233, 320);
   stepMs(150);
+  assert(battle.gymIndex == -1);
   // Tap Special move (FLAME, x=320, y=334) and advance turn animations
   wearCoreTouch(0, 320, 334);
   stepMs(30);
@@ -179,6 +182,20 @@ int main() {
   // Back button closes Battle cleanly
   assert(wearCoreBackPressed() == true);
   assert(wearCoreBackPressed() == false);
+
+  // Test Kanto Gym + Badge + Catch into Box + Trainer Medals
+  BoxMon caught{};
+  caught.speciesId = 16;
+  caught.ageMinutes = 600;
+  caught.shiny = 1;
+  assert(pet.registerCaughtMon(caught));
+  assert(pet.catchCount == 1);
+  assert(pet.boxUsed == 1);
+  pet.awardGymBadge(0);
+  assert((pet.gymBadges & 1u) != 0);
+  assert((pet.trainerMedals & (1u << 6)) != 0);  // First Catch
+  assert((pet.trainerMedals & (1u << 9)) != 0);  // Boulder Badge
+  assert(pet.removeBoxSlot(0));
 
   // Test Box archive, swap, and remove on live pet
   assert(pet.speciesId == 4);
@@ -241,6 +258,9 @@ int main() {
     rp.putUShort("ghi", 42);
     rp.putUShort("mhi", 100);
     rp.putUShort("farcnt", 2);
+    rp.putUShort("ctch", 4);
+    rp.putUInt("gbdg", 0x05u);
+    rp.putUInt("tmed", (1u << 10));
     rp.putUChar("boxcnt", 1);
     BoxMon rb{};
     rb.speciesId = 133;
@@ -277,6 +297,9 @@ int main() {
     assert(mp.getUShort("ghi", 0) == 42);
     assert(mp.getUShort("mhi", 0) == 100);
     assert(mp.getUShort("farcnt", 0) == 2);
+    assert(mp.getUShort("ctch", 0) == 4);
+    assert((mp.getUInt("gbdg", 0) & 0x05u) == 0x05u);
+    assert((mp.getUInt("tmed", 0) & (1u << 10)) != 0);
     assert(mp.getUChar("boxcnt", 0) == 1);
     BoxMon mb{};
     assert(mp.getBytes("boxbin", &mb, sizeof(BoxMon)) == sizeof(BoxMon));
