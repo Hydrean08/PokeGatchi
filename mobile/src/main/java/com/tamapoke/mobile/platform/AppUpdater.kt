@@ -77,7 +77,7 @@ object AppUpdater {
             ?: PHONE_BUILD_RE.find(remoteTag)?.groupValues?.get(1)?.toIntOrNull()
         if (localBuild != null && remoteBuild != null) return remoteBuild > localBuild
         val localNums = Regex("\\d+").findAll(installedVersion).mapNotNull { it.value.toIntOrNull() }.toList()
-        val remoteNums = Regex("\\d+").findAll(remoteApkName.ifEmpty { remoteTag }).mapNotNull { it.value.toIntOrNull() }.toList()
+        val remoteNums = Regex("\\d+").findAll(remoteTag.ifEmpty { remoteApkName }).mapNotNull { it.value.toIntOrNull() }.toList()
         for (i in 0 until maxOf(localNums.size, remoteNums.size)) {
             val l = localNums.getOrElse(i) { 0 }; val r = remoteNums.getOrElse(i) { 0 }
             if (r != l) return r > l
