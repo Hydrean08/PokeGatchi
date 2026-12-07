@@ -5,7 +5,10 @@ import android.util.LruCache
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -58,9 +61,9 @@ private fun getCachedDexThumb(dex: Int, shiny: Boolean, silhouette: Boolean): Bi
 }
 
 @Composable
-fun PokedexScreen(pet: PetSnapshot) {
-    val entries = remember(pet.registeredCount, pet.langIndex) { TamaPokeEngine.readDexSummary() }
-    var filter by remember { mutableIntStateOf(0) } // 0=All, 1=Caught, 2=Missing, 3=Shiny
+fun PokedexScreen(pet: PetSnapshot, onRefresh: () -> Unit = {}) {
+    val entries = remember(pet.registeredCount, pet.langIndex, pet.favDex) { TamaPokeEngine.readDexSummary() }
+    var filter by remember { mutableIntStateOf(0) } // 0=All, 1=Caught, 2=Missing, 3=Shiny, 4=Favs
     var query by remember { mutableStateOf("") }
     var selectedDex by remember { mutableStateOf<Int?>(null) }
 
@@ -71,6 +74,7 @@ fun PokedexScreen(pet: PetSnapshot) {
                 1 -> e.caught
                 2 -> !e.caught
                 3 -> e.shinyCaught
+                4 -> e.favorite
                 else -> true
             }
             val okQuery = q.isEmpty() || (e.caught && e.name.lowercase().contains(q)) || e.dex.toString() == q
@@ -89,8 +93,8 @@ fun PokedexScreen(pet: PetSnapshot) {
             value = query, onValueChange = { query = it }, singleLine = true,
             placeholder = { Text("Search name or #") }, modifier = Modifier.fillMaxWidth(),
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("All", "Caught", "Missing", "Shiny").forEachIndexed { idx, lbl ->
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("All", "Caught", "Missing", "Shiny", "Favs").forEachIndexed { idx, lbl ->
                 FilterChip(selected = filter == idx, onClick = { filter = idx }, label = { Text(lbl, fontSize = 12.sp) })
             }
         }
@@ -106,7 +110,12 @@ fun PokedexScreen(pet: PetSnapshot) {
             }
         }
     }
-    selectedDex?.let { dex -> DexDetailSheet(dex = dex, onDismiss = { selectedDex = null }) }
+    selectedDex?.let { dex ->
+        DexDetailSheet(dex = dex, favDex = pet.favDex, onToggleFavorite = {
+            TamaPokeEngine.toggleFavorite(dex)
+            onRefresh()
+        }, onDismiss = { selectedDex = null })
+    }
 }
 
 @Composable
@@ -123,7 +132,12 @@ private fun DexTile(entry: DexSummaryEntry, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite),
     ) {
         Column(modifier = Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            PixelSprite(bmp, Modifier.size(54.dp))
+            Box {
+                PixelSprite(bmp, Modifier.size(54.dp))
+                if (entry.favorite) {
+                    Text("♥", fontSize = 12.sp, color = TamaColors.BerryPink, modifier = Modifier.align(Alignment.TopEnd))
+                }
+            }
             Text("#${entry.dex}", fontSize = 10.sp, color = TamaColors.InkMuted)
             Text(
                 if (entry.caught) "${if (entry.shinyCaught) "*" else ""}${entry.name}" else "???",
@@ -136,9 +150,11 @@ private fun DexTile(entry: DexSummaryEntry, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DexDetailSheet(dex: Int, onDismiss: () -> Unit) {
+private fun DexDetailSheet(dex: Int, favDex: List<Int>, onToggleFavorite: () -> Unit, onDismiss: () -> Unit) {
     val detail = remember(dex) { TamaPokeEngine.readDexDetail(dex) } ?: return
     var showShiny by remember(dex) { mutableStateOf(detail.shinyCaught) }
+    val isFav = dex in favDex
+    val favCount = favDex.count { it > 0 }
     val bmp = remember(dex, showShiny, detail.caught) {
         TamaPokeEngine.renderDexBitmap(dex, showShiny, !detail.caught, 128)
     }
@@ -161,6 +177,13 @@ private fun DexDetailSheet(dex: Int, onDismiss: () -> Unit) {
                 OutlinedButton(onClick = { showShiny = !showShiny }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (showShiny) "Show Normal Sprite" else "Show Shiny Sprite")
                 }
+            }
+            OutlinedButton(
+                onClick = onToggleFavorite,
+                enabled = isFav || favCount < 3,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (isFav) "Unpin Egg Favorite ($favCount/3)" else "Pin to Egg Favorites ($favCount/3)")
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatMeter("Base HP", detail.hp, 255, TamaColors.EmeraldOk, Modifier.weight(1f))

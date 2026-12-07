@@ -118,6 +118,10 @@ int main() {
   // Steps while ON advance stepsToday and reward stats
   wearCoreAddSteps(500);
   assert(wearCoreStepsToday() == 500);
+  wearCoreAddSteps(1500);
+  assert(wearCoreStepsToday() == 2000);
+  wearCoreAddSteps(3000);
+  assert(wearCoreStepsToday() == 5000);
 
   // Verify notification schedule snapshot for awake Charmander
   WearNotifSnapshot snap{};
@@ -133,7 +137,7 @@ int main() {
   wearCoreGetComplicationSnapshot(&comp);
   assert(comp.speciesId == 4);
   assert(comp.level >= 1);
-  assert(comp.stepsToday == 500);
+  assert(comp.stepsToday == 5000);
   assert((comp.flags & (1 << 6)) != 0);  // stepsEnabled
   assert((comp.flags & (1 << 7)) != 0);  // evolvesPossible
   assert(std::strcmp(comp.petName, "CHARMANDER") == 0);
@@ -181,7 +185,8 @@ int main() {
   assert(p.getShort("dexn", -1) == 4);
   assert(p.getBool("wstep", false) == true);
   assert(p.getBool("wntf", false) == true);
-  assert(p.getUInt("stpd", 0) == 500);
+  assert(p.getUInt("stpd", 0) == 5000);
+  assert(p.getUChar("stpgm", 0) == 0x07);
   assert(p.getUChar("tspe", 0) >= 1);
   p.end();
 
@@ -212,6 +217,10 @@ int main() {
     rp.putShort("dexn", 25);
     rp.putUShort("bwin", 7);
     rp.putUShort("ghi", 42);
+    rp.putUShort("mhi", 100);
+    rp.putUChar("stpgm", 0x03);
+    int16_t rFav[3] = { 25, 133, 0 };
+    rp.putBytes("favd", rFav, sizeof(rFav));
     rp.putBool("wstep", false);
     rp.putBool("wntf", false);
     uint8_t rDex[19] = {};
@@ -236,6 +245,11 @@ int main() {
     assert(mp.getShort("dexn", -1) == 25);
     assert(mp.getUShort("bwin", 0) == 7);
     assert(mp.getUShort("ghi", 0) == 42);
+    assert(mp.getUShort("mhi", 0) == 100);
+    assert(mp.getUChar("stpgm", 0) == 0x07);
+    int16_t mFav[3] = {};
+    assert(mp.getBytes("favd", mFav, sizeof(mFav)) == sizeof(mFav));
+    assert(mFav[0] == 25 && mFav[1] == 133);
     assert(mp.getBool("wstep", false) == true);
     assert(mp.getBool("wntf", false) == true);
     uint8_t mDex[19] = {};

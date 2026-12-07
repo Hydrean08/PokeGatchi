@@ -17,6 +17,14 @@
 #define STEPS_PER_REWARD 100U              // 100 steps = 1 egg crack, or walk reward tick
 #define STEPS_PER_SPEED_TRAIN 500U         // 500 steps = +1 SPD training & +1 bond
 #define MAX_STEPS_BATCH 50000U             // guard against bogus sensor spikes
+#define MAX_FAV_DEX 3
+#define POOP_SWEEP_HYGIENE 20
+#define MEMORY_GAME_ENERGY_COST 5
+enum : uint8_t {
+  STEP_GOAL_500 = 1 << 0,
+  STEP_GOAL_2K  = 1 << 1,
+  STEP_GOAL_5K  = 1 << 2,
+};
 
 // milisegundos que faltan hasta `deadline` (0 si ya paso, o si deadline==0:
 // "temporizador inactivo"). Todos los temporizadores del juego (dialogos,
@@ -80,6 +88,7 @@ public:
   uint16_t newMedal = 0;   // recien conseguida(s), para celebrar
   uint16_t lastMilestone = 0;  // hito de racha ya celebrado
   uint16_t gameHi = 0;     // record del minijuego (del jugador)
+  uint16_t memHi = 0;      // best score in Memory Pairs minigame
   uint16_t strHi = 0;      // record de golpes al saco
   uint16_t battleWins = 0;
   uint16_t battleStreak = 0;
@@ -87,6 +96,8 @@ public:
   uint32_t stepsToday = 0;
   uint32_t totalSteps = 0;
   uint32_t lastStepDay = 0;
+  uint8_t stepGoalMask = 0;
+  int16_t favDex[MAX_FAV_DEX] = { 0, 0, 0 };
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   void update(uint32_t nowMs);  // llamar en cada loop()
@@ -99,9 +110,12 @@ public:
     return !isEgg() && (speciesId % 3) == color;  // gusto oculto por especie
   }
   void playResult(uint16_t fullScore);  // recompensa del minijuego (entrena VEL)
+  void memoryGameResult(uint8_t pairsMatched, bool cleared);
   uint8_t trainStrength(uint16_t hits);  // saco de entrenamiento (entrena FUE)
   void battleResult(bool won, bool isBoss);
   void addSteps(uint32_t delta);         // Wear OS hardware pedometer progress
+  bool isFavorite(int16_t dex) const;
+  bool toggleFavorite(int16_t dex);
 
   // stats de combate: base real de gen 1 x genes + nivel + entrenamiento
   uint16_t atkStat() const;
@@ -110,6 +124,7 @@ public:
   void play();
   void toggleLight();  // dormir / despertar
   void clean();
+  bool sweepPoop();
   void caress();  // tocar al bicho
   void eggTap();  // tocar el huevo: 3 toques y eclosiona
   void newEgg();   // empezar de cero con un inicial aleatorio

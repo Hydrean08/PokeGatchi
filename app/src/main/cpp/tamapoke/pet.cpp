@@ -169,7 +169,7 @@ void Pet::tick() {
   // cuidado (con enfriamiento para no contar el mismo descuido cada minuto)
   if (mistakeCooldown > 0) mistakeCooldown--;
   if (lowestStat() <= 10 && mistakeCooldown == 0) {
-    careMistakes++;
+    if (careMistakes < 255) careMistakes++;
     mistakeCooldown = 60;
     if (bond > 1) bond--;  // el descuido enfria el vinculo, pero sin arrasarlo:
                            // a -3 cada 30 min se perdia mucho mas de lo que se
@@ -219,12 +219,65 @@ uint8_t Pet::eggRarity() const {
   return (eggTarget >= 1 && eggTarget <= 151) ? DEX_TBL[eggTarget].rarity : R_COMUN;
 }
 
+static int16_t baseFormFor(int16_t target) {
+  if (target < 1 || target > DEX_COUNT) return 0;
+  if (target >= 134 && target <= 136) return DEX_EEVEE;
+  for (int16_t d = 1; d <= DEX_COUNT; d++) {
+    if (DEX_TBL[d].rarity == R_EVO) continue;
+    int16_t cur = d;
+    for (int g = 0; cur >= 1 && cur <= DEX_COUNT && g < 6; g++) {
+      if (cur == target) return d;
+      cur = DEX_TBL[cur].evolvesTo;
+    }
+  }
+  return DEX_TBL[target].rarity > R_EVO ? target : 0;
+}
+
+bool Pet::isFavorite(int16_t dex) const {
+  if (dex < 1 || dex > DEX_COUNT) return false;
+  for (int i = 0; i < MAX_FAV_DEX; i++) {
+    if (favDex[i] == dex) return true;
+  }
+  return false;
+}
+
+bool Pet::toggleFavorite(int16_t dex) {
+  if (dex < 1 || dex > DEX_COUNT) return false;
+  for (int i = 0; i < MAX_FAV_DEX; i++) {
+    if (favDex[i] == dex) {
+      favDex[i] = 0;
+      save();
+      return false;
+    }
+  }
+  for (int i = 0; i < MAX_FAV_DEX; i++) {
+    if (favDex[i] == 0) {
+      favDex[i] = dex;
+      save();
+      return true;
+    }
+  }
+  return false;
+}
+
 // elige la especie del huevo: tirada de rareza (mejorada por una despedida
 // completa, castigada por una escapada) y sesgo hacia lineas incompletas
 int16_t Pet::pickEggSpecies() {
   // primera partida: inicial clasico
   if (registeredCount() == 0) {
     return CLASSIC_DEX[random(NUM_CLASSIC_DEX)];
+  }
+
+  if (lastEnd != CER_RUNAWAY && random(100) < 25) {
+    int16_t favCand[MAX_FAV_DEX];
+    int fn = 0;
+    for (int i = 0; i < MAX_FAV_DEX; i++) {
+      int16_t base = baseFormFor(favDex[i]);
+      if (base < 1 || base > DEX_COUNT) continue;
+      if (DEX_TBL[base].rarity == R_LEGENDARIO && registeredCount() < 25) continue;
+      favCand[fn++] = base;
+    }
+    if (fn > 0) return favCand[random(fn)];
   }
 
   uint8_t tier = R_COMUN;
@@ -270,8 +323,8 @@ int Pet::careBonus() const {
 void Pet::registerCare() {
   if (isEgg() || ceremony != CER_NONE) return;
   uint32_t d = today();
-  if (d == 0 || d == lastCareDay) return;  // sin reloj, o ya conto hoy
-  if (lastCareDay == 0 || d == lastCareDay + 1) {
+  if (d == 0 || d <= lastCareDay) return;  // ignore unset/rolled-back clocks or same day
+  if (d == lastCareDay + 1 || lastCareDay == 0) {
     streak++;
   } else {
     streak = 1;        // hubo un hueco de dias
@@ -488,6 +541,19 @@ void Pet::playResult(uint16_t fullScore) {
   save();
 }
 
+void Pet::memoryGameResult(uint8_t pairsMatched, bool cleared) {
+  if (ceremony != CER_NONE || isEgg() || sleeping) return;
+  uint8_t matched = pairsMatched > 6 ? 6 : pairsMatched;
+  uint16_t score = static_cast<uint16_t>(matched) * 10U + (cleared ? 40U : 0U);
+  energy = dropTo(energy, MEMORY_GAME_ENERGY_COST, 5);
+  joy = clamp100(joy + 10 + matched * 3 + (cleared ? 8 : 0));
+  if (cleared) heartUntil = millis() + HEART_MS;
+  if (score > memHi) memHi = score;
+  if (matched > 0) addBond(cleared ? 3 : 2);
+  registerCare();
+  save();
+}
+
 // saco de entrenamiento: los golpes entrenan la fuerza. Devuelve la subida.
 uint8_t Pet::trainStrength(uint16_t hits) {
   if (ceremony != CER_NONE || isEgg()) return 0;
@@ -568,6 +634,16 @@ void Pet::clean() {
   save();
 }
 
+bool Pet::sweepPoop() {
+  if (ceremony != CER_NONE || isEgg() || sleeping || poops == 0) return false;
+  poops--;
+  hygiene = clamp100(hygiene + POOP_SWEEP_HYGIENE);
+  addBond(1);
+  registerCare();
+  save();
+  return true;
+}
+
 void Pet::caress() {
   if (ceremony != CER_NONE) return;
   if (isEgg() || sleeping) return;
@@ -590,10 +666,31 @@ void Pet::addSteps(uint32_t delta) {
   uint32_t day = today();
   if (day != 0 && day != lastStepDay) {
     stepsToday = 0;
+    stepGoalMask = 0;
     lastStepDay = day;
   }
   stepsToday += delta;
   totalSteps += delta;
+
+  bool hitGoal = false;
+  struct GoalTier { uint32_t req; uint8_t bit; uint8_t joy; uint8_t bond; uint16_t ageMin; };
+  static const GoalTier GOALS[3] = {
+    { 500U,  STEP_GOAL_500, 10, 2, 5 },
+    { 2000U, STEP_GOAL_2K,  15, 4, 15 },
+    { 5000U, STEP_GOAL_5K,  25, 6, 30 },
+  };
+  for (const auto &g : GOALS) {
+    if (stepsToday >= g.req && !(stepGoalMask & g.bit)) {
+      stepGoalMask |= g.bit;
+      if (!isEgg()) {
+        joy = clamp100(joy + g.joy);
+        addBond(g.bond);
+        ageMinutes += g.ageMin;
+      }
+      hitGoal = true;
+    }
+  }
+  if (hitGoal) sfxPlay(SFX_MEDAL);
 
   uint32_t remaining = delta;
   if (isEgg()) {
@@ -687,6 +784,7 @@ void Pet::save() {
   prefs.putUShort("tmedal", totalMedals);
   prefs.putUShort("mstone", lastMilestone);
   prefs.putUShort("ghi", gameHi);
+  prefs.putUShort("mhi", memHi);
   prefs.putUShort("shi", strHi);
   prefs.putUShort("bwin", battleWins);
   prefs.putUShort("bstr", battleStreak);
@@ -694,6 +792,8 @@ void Pet::save() {
   prefs.putUInt("stpd", stepsToday);
   prefs.putUInt("stpt", totalSteps);
   prefs.putUInt("stpday", lastStepDay);
+  prefs.putUChar("stpgm", stepGoalMask);
+  prefs.putBytes("favd", favDex, sizeof(favDex));
   prefs.putUShort("stpr", stepRemainder);
   prefs.putUShort("stps", speedStepRemainder);
   prefs.putString("nick", nick);
@@ -747,6 +847,7 @@ void Pet::load() {
   totalMedals = prefs.getUShort("tmedal", 0);
   lastMilestone = prefs.getUShort("mstone", 0);
   gameHi = prefs.getUShort("ghi", 0);
+  memHi = prefs.getUShort("mhi", 0);
   strHi = prefs.getUShort("shi", 0);
   battleWins = prefs.getUShort("bwin", 0);
   battleStreak = prefs.getUShort("bstr", 0);
@@ -754,6 +855,8 @@ void Pet::load() {
   stepsToday = prefs.getUInt("stpd", 0);
   totalSteps = prefs.getUInt("stpt", 0);
   lastStepDay = prefs.getUInt("stpday", 0);
+  stepGoalMask = prefs.getUChar("stpgm", 0);
+  prefs.getBytes("favd", favDex, sizeof(favDex));
   stepRemainder = prefs.getUShort("stpr", 0);
   speedStepRemainder = prefs.getUShort("stps", 0);
   prefs.getString("nick", nick, sizeof(nick));

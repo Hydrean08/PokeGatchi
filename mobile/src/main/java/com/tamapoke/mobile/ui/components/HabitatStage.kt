@@ -41,9 +41,12 @@ import kotlin.random.Random
 fun HabitatStage(
     pet: PetSnapshot,
     bathStartMs: Long,
+    onSweepPoop: () -> Unit = {},
     onTap: () -> Unit,
 ) {
     var timeMs by remember { mutableLongStateOf(0L) }
+    var sweepStartMs by remember { mutableLongStateOf(0L) }
+    var sweepXRel by remember { mutableFloatStateOf(0.15f) }
     var petRelX by remember { mutableFloatStateOf(0.5f) }
     var targetRelX by remember { mutableFloatStateOf(0.5f) }
     var behMode by remember { mutableIntStateOf(0) } // 0=idle, 1=walk, 2=flair
@@ -87,6 +90,8 @@ fun HabitatStage(
     val night = pet.sleeping || hour < 6 || hour >= 20
     val bathElapsed = if (bathStartMs > 0L) System.currentTimeMillis() - bathStartMs else Long.MAX_VALUE
     val bathActive = bathElapsed in 0L..2999L
+    val sweepElapsed = if (sweepStartMs > 0L) System.currentTimeMillis() - sweepStartMs else Long.MAX_VALUE
+    val sweepActive = sweepElapsed in 0L..599L
     val act = when {
         pet.evolving -> TamaPokeEngine.ACT_IDLE
         pet.sleeping -> TamaPokeEngine.ACT_SLEEP
@@ -109,11 +114,13 @@ fun HabitatStage(
         HabitatSceneCanvas(pet.biome, hour, night, timeMs, Modifier.fillMaxSize())
 
         Canvas(Modifier.fillMaxSize()) {
-            for (i in 0 until pet.poops.coerceAtMost(4)) {
-                val px = 24f + i * 38f; val py = pxH * 0.78f
-                drawCircle(Color(0xFF7B4F28), 10f, Offset(px + 10f, py + 10f))
-                drawCircle(Color(0xFF5D3A1A), 7f, Offset(px + 10f, py + 4f))
-                drawCircle(Color(0xFF5D3A1A), 4f, Offset(px + 10f, py - 1f))
+            if (sweepActive) {
+                val bx = pxW * sweepXRel + sin(sweepElapsed * 0.03f) * 16f
+                val by = pxH * 0.80f
+                drawLine(Color(0xFF8A552F), Offset(bx + 14f, by - 36f), Offset(bx, by), 4f)
+                drawRect(TamaColors.AmberWarn, Offset(bx - 12f, by - 6f), Size(24f, 12f))
+                drawCircle(Color.White, 4f, Offset(bx - 10f, by - 12f))
+                drawCircle(TamaColors.AmberWarn, 3f, Offset(bx + 12f, by + 2f))
             }
             if (pet.evolving) {
                 val ecx = pxW * 0.5f; val ecy = pxH * 0.54f
@@ -156,8 +163,30 @@ fun HabitatStage(
             }
         }
         val drawRelX = if (pet.isEgg || pet.sleeping || pet.evolving) 0.5f else petRelX
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        for (i in 0 until pet.poops.coerceAtMost(4)) {
+            val leftDp = (10 + i * 34).dp
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = leftDp, bottom = 26.dp)
+                    .size(34.dp)
+                    .clickable {
+                        sweepXRel = ((18f + i * 34f) * density.density) / pxW.coerceAtLeast(1f)
+                        sweepStartMs = System.currentTimeMillis()
+                        onSweepPoop()
+                    },
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f; val cy = size.height / 2f
+                    drawCircle(Color(0xFF7B4F28), 10f, Offset(cx, cy + 5f))
+                    drawCircle(Color(0xFF5D3A1A), 7f, Offset(cx, cy - 1f))
+                    drawCircle(Color(0xFF5D3A1A), 4f, Offset(cx, cy - 6f))
+                }
+            }
+        }
         if (sprite != null) {
-            val spSizePx = with(androidx.compose.ui.platform.LocalDensity.current) { 136.dp.toPx() }
+            val spSizePx = with(density) { 136.dp.toPx() }
             Image(
                 bitmap = sprite.asImageBitmap(),
                 contentDescription = pet.name,

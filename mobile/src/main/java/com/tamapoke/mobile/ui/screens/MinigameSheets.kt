@@ -50,7 +50,7 @@ private fun BerryBtn(label: String, color: Color, modifier: Modifier, onClick: (
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayBottomSheet(pet: PetSnapshot, onDismiss: () -> Unit, onRefresh: () -> Unit) {
-    var mode by remember { mutableIntStateOf(0) } // 0=menu, 1=ball, 2=sack
+    var mode by remember { mutableIntStateOf(0) } // 0=menu, 1=ball, 2=sack, 3=memory
     when (mode) {
         1 -> BallJuggleDialog(
             pet = pet,
@@ -60,6 +60,11 @@ fun PlayBottomSheet(pet: PetSnapshot, onDismiss: () -> Unit, onRefresh: () -> Un
         2 -> PunchingBagDialog(
             pet = pet,
             onFinish = { hits -> val g = TamaPokeEngine.trainStrength(hits); onRefresh(); g },
+            onDismiss = onDismiss,
+        )
+        3 -> MemoryGameDialog(
+            pet = pet,
+            onResult = { matched, cleared -> TamaPokeEngine.memoryGameResult(matched, cleared); onRefresh() },
             onDismiss = onDismiss,
         )
         else -> ModalBottomSheet(onDismissRequest = onDismiss, containerColor = TamaColors.CreamBg) {
@@ -75,6 +80,11 @@ fun PlayBottomSheet(pet: PetSnapshot, onDismiss: () -> Unit, onRefresh: () -> Un
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = TamaColors.CobaltBlue),
                 ) { Text("Ball Juggle (Trains SPD • Best: ${pet.gameHi})", fontWeight = FontWeight.Bold) }
+                Button(
+                    onClick = { mode = 3 },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7D53B8)),
+                ) { Text("Memory Match (60s Pairs • Best: ${pet.memHi})", fontWeight = FontWeight.Bold) }
                 Button(
                     onClick = { mode = 2 },
                     modifier = Modifier.fillMaxWidth().height(50.dp),

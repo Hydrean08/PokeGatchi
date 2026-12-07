@@ -45,7 +45,11 @@ fun HomeScreen(pet: PetSnapshot, onRefresh: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         HomeHeader(pet = pet, onRenameClick = { if (!pet.isEgg) showRename = true })
-        HabitatStage(pet = pet, bathStartMs = bathStartMs) {
+        HabitatStage(
+            pet = pet,
+            bathStartMs = bathStartMs,
+            onSweepPoop = { TamaPokeEngine.sweepPoop(); onRefresh() },
+        ) {
             if (pet.isEgg) TamaPokeEngine.eggTap() else TamaPokeEngine.caress()
             onRefresh()
         }
@@ -244,6 +248,19 @@ private fun CompanionDetailsCard(pet: PetSnapshot, onRelease: () -> Unit) {
                 "Wins: ${pet.battleWins} (Best ${pet.battleBestStreak}) • Fav Berry: $berryTxt • Steps: ${pet.stepsToday}",
                 fontSize = 12.sp, color = TamaColors.InkMuted,
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Step Goals:", fontSize = 11.sp, color = TamaColors.InkMuted)
+                listOf("500" to 1, "2K" to 2, "5K" to 4).forEach { (lbl, bit) ->
+                    val hit = (pet.stepGoalMask and bit) != 0
+                    Text(
+                        lbl, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                        color = if (hit) Color.White else TamaColors.InkMuted,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                            .background(if (hit) TamaColors.EmeraldOk else TamaColors.TrackBeige)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
             Text(
                 "Training Bonus: +${pet.trAtk} ATK  •  +${pet.trDef} DEF  •  +${pet.trSpe} SPD",
                 fontSize = 12.sp, color = TamaColors.InkMuted,

@@ -268,7 +268,7 @@ class MainActivity : ComponentActivity() {
                         onLinkQuit = { linkController.quit(); activeLinkSheet = LinkMode.NONE },
                         onRefresh = { refreshSnapshot() },
                     )
-                    2 -> PokedexScreen(petState)
+                    2 -> PokedexScreen(petState) { refreshSnapshot() }
                     3 -> SettingsScreen(
                         pet = petState,
                         watchStatus = watchStatus,

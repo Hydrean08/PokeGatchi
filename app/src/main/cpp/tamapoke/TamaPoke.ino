@@ -195,6 +195,18 @@ uint32_t bathUntil = 0;
 bool bathPending = false;
 struct { int16_t x, y; uint8_t r, ph; } bubbles[14];
 uint32_t feedMenuUntil = 0;   // selector de comida abierto hasta este millis
+uint32_t playMenuUntil = 0;
+uint32_t sweepUntil = 0;
+int16_t sweepX = 0;
+
+// 12-card Memory Pairs minigame
+bool memOpen = false;
+uint32_t memEndAt = 0, memOverUntil = 0, memFlipUntil = 0;
+int8_t memPickA = -1, memPickB = -1;
+int16_t memCards[12] = {};
+uint8_t memState[12] = {};
+uint8_t memPairs = 0;
+bool memNewHi = false;
 
 // minijuego "toques": mantener la pokeball en el aire
 bool gameOpen = false;
@@ -1133,7 +1145,7 @@ void openClock();  // prototipo
 
 void onSwipeV(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || galleryOpen || kbOpen || sackOpen || battle.isOpen() || pet.ceremony) return;
+  if (gameOpen || galleryOpen || kbOpen || sackOpen || memOpen || battle.isOpen() || pet.ceremony) return;
   if (clockOpen) { clockOpen = false; return; }
   if (cardOpen) {
     if (dir < 0) cardOpen = false;  // arriba cierra la ficha
@@ -1150,7 +1162,7 @@ void onSwipeV(int dir) {
 // deslizar: dir +1 = hacia la derecha
 void onSwipe(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || kbOpen || clockOpen || battle.isOpen()) return;
+  if (gameOpen || kbOpen || clockOpen || memOpen || battle.isOpen()) return;
   if (cardOpen) {  // dentro de la ficha: cambiar entre las 4 paginas
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
     cardPage = p < 0 ? 0 : (p > 3 ? 3 : p);
@@ -1227,6 +1239,10 @@ void onTap(int16_t x, int16_t y) {
     battleTap(x, y);
     return;
   }
+  if (memOpen) {
+    memoryTap(x, y);
+    return;
+  }
   if (gameOpen) {
     gameTap(x, y);
     return;
@@ -1261,6 +1277,16 @@ void onTap(int16_t x, int16_t y) {
     feedMenuUntil = 0;
     return;
   }
+  if (playMenuUntil) {
+    if (timeLeft(playMenuUntil) && y >= 288 && y <= 350 && x >= 113 + UI_DX && x <= 353 + UI_DX) {
+      playMenuUntil = 0;
+      if (x < CX) startGame();
+      else startMemoryGame();
+      return;
+    }
+    playMenuUntil = 0;
+    return;
+  }
   if (pet.isEgg()) {
     pet.eggTap();
     sfxPlay(SFX_TAP);
@@ -1286,13 +1312,24 @@ void onTap(int16_t x, int16_t y) {
       if (i == 0) {
         if (!pet.sleeping) feedMenuUntil = millis() + 6000;
       } else if (i == 1) {
-        startGame();
+        if (!pet.sleeping) playMenuUntil = millis() + 6000;
       } else if (i == 2) {
         pet.toggleLight();
       } else {
         startBath();
       }
       return;
+    }
+  }
+  for (int i = pet.poops - 1; i >= 0; i--) {
+    int px = 36 + i * 46;
+    if (x >= px - 6 && x <= px + 38 && y >= 238 && y <= 288) {
+      if (pet.sweepPoop()) {
+        sweepX = px;
+        sweepUntil = millis() + 600;
+        sfxPlay(SFX_TAP);
+        return;
+      }
     }
   }
   // tocar al bicho = caricia
@@ -1579,7 +1616,7 @@ void printT(const char *s) {
 // mientras su "clave" no cambie no se repintan ni se vuelcan por QSPI.
 static bool staticScreen() {
   if (pet.awaitingStarter()) return true;
-  if (galleryOpen || gameOpen || sackOpen || battle.isOpen()) return false;  // la galeria gestiona su propio repintado
+  if (galleryOpen || gameOpen || sackOpen || memOpen || battle.isOpen()) return false;  // la galeria gestiona su propio repintado
   if (kbOpen || clockOpen) return true;
   return cardOpen && cardPage != 0;  // la pagina 0 tiene el retrato animado
 }
@@ -1608,6 +1645,7 @@ static uint32_t screenKey() {
                         (uint32_t)pet.geneDef, (uint32_t)pet.geneSpe, (uint32_t)pet.careMistakes,
                         (uint32_t)pet.fullness, (uint32_t)pet.joy, (uint32_t)pet.energy, (uint32_t)pet.hygiene,
                         (uint32_t)pet.berryKnown, (uint32_t)pet.strHi, (uint32_t)pet.stepsToday,
+                        (uint32_t)pet.stepGoalMask, (uint32_t)pet.memHi,
                         (uint32_t)pet.battleWins, (uint32_t)pet.battleStreak, (uint32_t)gLang })
       h = mixKey(h, v);
 #if BOARD_WEAR_OS
@@ -1646,6 +1684,10 @@ bool render() {
   }
   if (galleryOpen) {
     renderGallery();
+    return true;
+  }
+  if (memOpen) {
+    renderMemoryGame();
     return true;
   }
   if (gameOpen) {
@@ -1721,6 +1763,7 @@ bool render() {
     drawPet();
     drawBath();
     drawPoops();
+    drawSweepFx();
     // panel inferior: base limpia para barras y botones sobre el paisaje
     gfx->fillRect(0, 312, LCD_WIDTH, LCD_HEIGHT - 312, gNight ? UI_BG_NIGHT : UI_BG_DAY);
     drawBars();
@@ -1749,6 +1792,22 @@ bool render() {
       drawMap(SPR_ICON_BERRY_B, 16, 176 + UI_DX, 296, 3, false);
       drawMap(SPR_ICON_BERRY_G, 16, 242 + UI_DX, 296, 3, false);
       drawMap(SPR_ICON_CANDY, 16, 308 + UI_DX, 296, 3, false);
+    }
+  }
+
+  if (playMenuUntil) {
+    if (!timeLeft(playMenuUntil)) {
+      playMenuUntil = 0;
+    } else {
+      gfx->fillRoundRect(113 + UI_DX, 288, 240, 62, 14, UI_WHITE);
+      gfx->drawRoundRect(113 + UI_DX, 288, 240, 62, 14, inkColor());
+      gfx->fillRect(CX - 1, 296, 2, 46, UI_TRACK);
+      setSize(2);
+      gfx->setTextColor(UI_INK);
+      setCur(113 + UI_DX + (120 - textW("BALL", 2)) / 2, 311);
+      printT("BALL");
+      setCur(CX + (120 - textW("MATCH", 2)) / 2, 311);
+      printT("MATCH");
     }
   }
 
@@ -2132,6 +2191,181 @@ void renderGame() {
   // la pokeball
   drawMap(SPR_ICON_PLAY, 16, (int)ballX - 24, (int)ballY - 24, 3, false);
 
+  flushUI();
+}
+
+// ---------- 12-card Memory Pairs minigame ----------
+
+#define GAL_CELL 80
+#define MEM_GX (CX - 148)
+#define MEM_GY 106
+#define MEM_CW 68
+#define MEM_CH 74
+#define MEM_DX 76
+#define MEM_DY 82
+
+void startMemoryGame() {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
+  int16_t pool[6];
+  int pn = 0;
+  for (int attempt = 0; attempt < 64 && pn < 6; attempt++) {
+    int16_t d = 1 + random(DEX_COUNT);
+    if (thumbs.loaded && !thumbs.get(d)) continue;
+    bool dup = false;
+    for (int j = 0; j < pn; j++) if (pool[j] == d) dup = true;
+    if (!dup) pool[pn++] = d;
+  }
+  for (int d = 1; d <= 9 && pn < 6; d++) {
+    bool dup = false;
+    for (int j = 0; j < pn; j++) if (pool[j] == d) dup = true;
+    if (!dup) pool[pn++] = d;
+  }
+  for (int i = 0; i < 6; i++) {
+    memCards[i * 2] = pool[i];
+    memCards[i * 2 + 1] = pool[i];
+  }
+  for (int i = 11; i > 0; i--) {
+    int j = random(i + 1);
+    int16_t t = memCards[i];
+    memCards[i] = memCards[j];
+    memCards[j] = t;
+  }
+  for (int i = 0; i < 12; i++) memState[i] = 0;
+  memPickA = -1;
+  memPickB = -1;
+  memPairs = 0;
+  memNewHi = false;
+  memFlipUntil = 0;
+  memOverUntil = 0;
+  memEndAt = millis() + 60000UL;
+  memOpen = true;
+}
+
+void memoryTap(int16_t x, int16_t y) {
+  if (y < 44) { memOpen = false; return; }
+  if (memOverUntil) return;
+  if (memFlipUntil && timeLeft(memFlipUntil)) {
+    memPickA = -1; memPickB = -1; memFlipUntil = 0;
+  }
+  if (x < MEM_GX || y < MEM_GY) return;
+  int col = (x - MEM_GX) / MEM_DX;
+  int row = (y - MEM_GY) / MEM_DY;
+  int ox = (x - MEM_GX) % MEM_DX;
+  int oy = (y - MEM_GY) % MEM_DY;
+  if (col < 0 || col >= 4 || row < 0 || row >= 3 || ox >= MEM_CW || oy >= MEM_CH) return;
+  int idx = row * 4 + col;
+  if (memState[idx] != 0 || idx == memPickA || idx == memPickB) return;
+
+  sfxPlay(SFX_TAP);
+  if (memPickA < 0) {
+    memPickA = (int8_t)idx;
+    return;
+  }
+  memPickB = (int8_t)idx;
+  if (memCards[memPickA] == memCards[memPickB]) {
+    memState[memPickA] = 1;
+    memState[memPickB] = 1;
+    memPickA = -1;
+    memPickB = -1;
+    memPairs++;
+    sfxPlay(SFX_PLAY);
+    if (memPairs >= 6) {
+      memNewHi = (100 > pet.memHi);
+      pet.memoryGameResult(6, true);
+      sfxPlay(SFX_MEDAL);
+      memOverUntil = millis() + 3500;
+    }
+  } else {
+    memFlipUntil = millis() + 700;
+  }
+}
+
+void renderMemoryGame() {
+  if (!memOverUntil && !timeLeft(memEndAt)) {
+    uint16_t sc = static_cast<uint16_t>(memPairs) * 10U;
+    memNewHi = (sc > pet.memHi && sc > 0);
+    pet.memoryGameResult(memPairs, false);
+    sfxPlay(SFX_LEVEL);
+    memOverUntil = millis() + 3500;
+  }
+  if (memFlipUntil && !timeLeft(memFlipUntil)) {
+    memPickA = -1; memPickB = -1; memFlipUntil = 0;
+  }
+
+  gfx->fillScreen(RGB565_BLACK);
+  fillBackdrop(UI_BG_DAY);
+
+  if (memOverUntil) {
+    if (!timeLeft(memOverUntil)) { memOpen = false; return; }
+    char buf[20];
+    snprintf(buf, sizeof(buf), "%u/6 PAIRS", memPairs);
+    gfx->setTextColor(UI_INK);
+    setSize(3);
+    setCur(centerX(buf, 3), 156);
+    printT(buf);
+    setSize(2);
+    if (memNewHi) {
+      gfx->setTextColor(UI_BAR_WARN);
+      setCur(centerX(T(S_NEW_RECORD), 2), 210);
+      printT(T(S_NEW_RECORD));
+    } else {
+      char rec[24];
+      snprintf(rec, sizeof(rec), T(S_RECORD_FMT), pet.memHi);
+      gfx->setTextColor(UI_INK);
+      setCur(centerX(rec, 2), 210);
+      printT(rec);
+    }
+    const char *msg = (memPairs >= 6) ? T(S_GREAT_JOY) : T(S_PLUS_JOY);
+    gfx->setTextColor(UI_BAR_OK);
+    setCur(centerX(msg, 2), 248);
+    printT(msg);
+    flushUI();
+    return;
+  }
+
+  uint32_t secs = (timeLeft(memEndAt) + 999) / 1000;
+  char hdr[28];
+  snprintf(hdr, sizeof(hdr), "MATCH  %lus", (unsigned long)secs);
+  gfx->setTextColor(secs <= 10 ? UI_BAR_BAD : UI_INK);
+  setSize(2);
+  setCur(centerX(hdr, 2), 46);
+  printT(hdr);
+  char sub[24];
+  snprintf(sub, sizeof(sub), "%u/6  Best:%u", memPairs, pet.memHi);
+  gfx->setTextColor(UI_TRACK);
+  setCur(centerX(sub, 2), 74);
+  printT(sub);
+
+  for (int row = 0; row < 3; row++) {
+    for (int col = 0; col < 4; col++) {
+      int idx = row * 4 + col;
+      int cx = MEM_GX + col * MEM_DX;
+      int cy = MEM_GY + row * MEM_DY;
+      bool up = (memState[idx] != 0) || idx == memPickA || idx == memPickB;
+      uint16_t bg = (memState[idx] != 0) ? C565(0xd6, 0xf2, 0xdd)
+                    : up ? UI_WHITE : C565(0x3a, 0x62, 0x9c);
+      gfx->fillRoundRect(cx, cy, MEM_CW, MEM_CH, 10, bg);
+      gfx->drawRoundRect(cx, cy, MEM_CW, MEM_CH, 10, UI_INK);
+      if (up) {
+        const uint8_t *t = thumbs.get(memCards[idx]);
+        if (t) {
+          drawThumb(t, cx + MEM_CW / 2 - GAL_CELL / 2, cy + MEM_CH / 2 - GAL_CELL / 2, 2, false);
+        } else {
+          char nb[6];
+          snprintf(nb, sizeof(nb), "#%d", memCards[idx]);
+          gfx->setTextColor(UI_INK);
+          setSize(2);
+          setCur(cx + (MEM_CW - textW(nb, 2)) / 2, cy + 28);
+          printT(nb);
+        }
+      } else {
+        gfx->setTextColor(UI_WHITE);
+        setSize(2);
+        setCur(cx + (MEM_CW - textW("?", 2)) / 2, cy + 28);
+        printT("?");
+      }
+    }
+  }
   flushUI();
 }
 
@@ -2659,8 +2893,20 @@ void renderCardProgress() {
     snprintf(st, sizeof(st), "Steps: %lu", (unsigned long)pet.stepsToday);
     gfx->setTextColor(wearStepsEnabled() ? UI_BAR_OK : UI_TRACK);
     setSize(2);
-    setCur(centerX(st, 2), 336);
+    setCur(centerX(st, 2), 328);
     printT(st);
+  }
+  static const struct { const char *lbl; uint8_t bit; } GTAGS[3] = {
+    { "500", STEP_GOAL_500 }, { "2K", STEP_GOAL_2K }, { "5K", STEP_GOAL_5K },
+  };
+  for (int i = 0; i < 3; i++) {
+    bool hit = (pet.stepGoalMask & GTAGS[i].bit) != 0;
+    int px = 122 + UI_DX + i * 78;
+    gfx->fillRoundRect(px, 349, 66, 20, 8, hit ? UI_BAR_OK : UI_TRACK);
+    gfx->setTextColor(UI_WHITE);
+    setSize(1);
+    setCur(px + (66 - textW(GTAGS[i].lbl, 1)) / 2, 355);
+    printT(GTAGS[i].lbl);
   }
 #endif
 }
@@ -2758,7 +3004,6 @@ void keyboardTap(int16_t x, int16_t y) {
 
 #define GAL_X (73 + UI_DX)
 #define GAL_Y 84
-#define GAL_CELL 80
 
 // dibuja una miniatura centrada en su celda; sil=true la pinta en tinta
 void drawThumb(const uint8_t *b, int x, int y, int s, bool sil) {
@@ -2803,6 +3048,16 @@ void renderGallery() {
     }
     gfx->setTextColor(UI_INK);
     setSize(2);
+    bool fav = pet.isFavorite(galleryDetail);
+    int favCnt = 0;
+    for (int fi = 0; fi < MAX_FAV_DEX; fi++) if (pet.favDex[fi] > 0) favCnt++;
+    char fb[16];
+    snprintf(fb, sizeof(fb), fav ? "FAV* %d/3" : "FAV  %d/3", favCnt);
+    gfx->fillRoundRect(CX - 66, 338, 132, 34, 12, fav ? UI_BAR_WARN : UI_WHITE);
+    gfx->drawRoundRect(CX - 66, 338, 132, 34, 12, UI_INK);
+    gfx->setTextColor(UI_INK);
+    setCur(centerX(fb, 2), 347);
+    printT(fb);
     setCur(centerX(T(S_DETAIL_BACK), 2), 408);
     printT(T(S_DETAIL_BACK));
     flushUI();
@@ -2835,6 +3090,12 @@ void renderGallery() {
           setCur(x + 62, y + 4);
           printT("*");
         }
+        if (pet.isFavorite(dex)) {
+          uint16_t hc = C565(0xe8, 0x3b, 0x62);
+          gfx->fillCircle(x + 9, y + 9, 3, hc);
+          gfx->fillCircle(x + 14, y + 9, 3, hc);
+          gfx->fillTriangle(x + 6, y + 10, x + 17, y + 10, x + 11, y + 16, hc);
+        }
       } else {
         char num[6];
         snprintf(num, sizeof(num), "%d", dex);
@@ -2855,6 +3116,11 @@ void renderGallery() {
 
 void galleryTap(int16_t x, int16_t y) {
   if (galleryDetail) {  // volver a la rejilla
+    if (x >= CX - 70 && x <= CX + 70 && y >= 332 && y <= 378) {
+      pet.toggleFavorite(galleryDetail);
+      sfxPlay(SFX_TAP);
+      return;
+    }
     galleryDetail = 0;
     galleryPmd.unload();
     galleryDirty = true;
@@ -2878,7 +3144,7 @@ void galleryTap(int16_t x, int16_t y) {
 void drawBattery() {
   int pc = batPercent();
   if (pc < 0) return;  // sin bateria conectada
-  int x = CX - 14, y = 12, w = 24, h = 11;
+  int x = CX - 26, y = 12, w = 24, h = 11;
   bool charging = batCharging();
   uint16_t col = charging ? UI_BAR_OK
                  : (pc >= 40) ? inkColor()
@@ -2896,6 +3162,12 @@ void drawBattery() {
     int fw = (w - 4) * pc / 100;
     if (fw > 0) gfx->fillRect(x + 2, y + 2, fw, h - 4, col);
   }
+  char pb[8];
+  snprintf(pb, sizeof(pb), "%d%%", pc);
+  gfx->setTextColor(col);
+  setSize(1);
+  setCur(x + w + 6, y + 2);
+  printT(pb);
 }
 
 void drawHeader(const char *name, uint16_t nameColor, const char *msg) {
@@ -3375,6 +3647,17 @@ void drawPoops() {
   for (int i = 0; i < pet.poops; i++) {
     drawMap(SPR_POOP, 32, 36 + i * 46, 244, 2, false);
   }
+}
+
+void drawSweepFx() {
+  if (!timeLeft(sweepUntil)) { sweepUntil = 0; return; }
+  uint32_t el = millis() - (sweepUntil - 600);
+  int sw = (int)(sinf(el * 0.025f) * 14.0f);
+  int bx = sweepX + 16 + sw;
+  gfx->drawLine(bx + 12, 224, bx, 260, C565(0x8a, 0x55, 0x2f));
+  gfx->fillTriangle(bx - 10, 272, bx + 10, 272, bx, 256, UI_BAR_WARN);
+  gfx->fillCircle(bx - 8, 250, 3, UI_WHITE);
+  gfx->fillCircle(bx + 10, 266, 3, UI_BAR_WARN);
 }
 
 void drawBars() {

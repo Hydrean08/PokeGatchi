@@ -169,6 +169,13 @@ void mobilePlayBallResult(uint16_t score) {
   wearPrefsFlush();
 }
 
+void mobileMemoryGameResult(uint8_t pairsMatched, bool cleared) {
+  gPet.memoryGameResult(pairsMatched, cleared);
+  markLocalMutation();
+  sfxPlay(cleared ? SFX_MEDAL : SFX_LEVEL);
+  wearPrefsFlush();
+}
+
 uint8_t mobileTrainStrength(uint16_t hits) {
   uint8_t gain = gPet.trainStrength(hits);
   markLocalMutation();
@@ -189,6 +196,24 @@ void mobileClean() {
   markLocalMutation();
   sfxPlay(SFX_HEART);
   wearPrefsFlush();
+}
+
+bool mobileSweepPoop() {
+  bool ok = gPet.sweepPoop();
+  if (ok) {
+    markLocalMutation();
+    sfxPlay(SFX_TAP);
+    wearPrefsFlush();
+  }
+  return ok;
+}
+
+bool mobileToggleFavorite(int16_t dex) {
+  bool added = gPet.toggleFavorite(dex);
+  markLocalMutation();
+  sfxPlay(SFX_TAP);
+  wearPrefsFlush();
+  return added;
 }
 
 void mobileCaress() {
@@ -340,9 +365,9 @@ void mobileCloseBattle() {
   gFoePmd.unload();
 }
 
-void mobileFillPetState(int32_t out[44]) {
+void mobileFillPetState(int32_t out[49]) {
   if (!out) return;
-  std::memset(out, 0, 44 * sizeof(int32_t));
+  std::memset(out, 0, 49 * sizeof(int32_t));
   if (!gInit) return;
 
   out[0] = gPet.speciesId;
@@ -391,6 +416,11 @@ void mobileFillPetState(int32_t out[44]) {
   out[43] = (audioEnabled() ? 1 : 0) | ((audioVolume() & 3) << 1) | ((static_cast<int>(gLang) & 15) << 3) |
             (gStepsOn ? (1 << 7) : 0) | (gNotifsOn ? (1 << 8) : 0) |
             (gPet.showMedal() ? (1 << 9) : 0) | (gPet.showMilestone() ? (1 << 10) : 0);
+  out[44] = gPet.stepGoalMask;
+  out[45] = gPet.memHi;
+  out[46] = gPet.favDex[0];
+  out[47] = gPet.favDex[1];
+  out[48] = gPet.favDex[2];
 }
 
 void mobileFillBattleState(int32_t out[23]) {
@@ -428,6 +458,7 @@ void mobileFillDexSummary(int32_t out[151]) {
     int32_t flags = 0;
     if (gPet.isRegistered(i)) flags |= 1;
     if (gPet.isShinyRegistered(i)) flags |= 2;
+    if (gPet.isFavorite(i)) flags |= 4;
     TypePair tp = dexTypes(i);
     flags |= (tp.t1 & 15) << 4;
     flags |= (tp.t2 & 15) << 8;

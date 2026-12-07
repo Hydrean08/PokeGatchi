@@ -60,9 +60,12 @@ object TamaPokeEngine {
     fun feedCandy() = nativeFeedCandy()
     fun playQuick() = nativePlayQuick()
     fun playBallResult(score: Int) = nativePlayBallResult(score)
+    fun memoryGameResult(matched: Int, cleared: Boolean) = nativeMemoryGameResult(matched, cleared)
     fun trainStrength(hits: Int): Int = nativeTrainStrength(hits)
     fun toggleSleep() = nativeToggleSleep()
     fun clean() = nativeClean()
+    fun sweepPoop(): Boolean = nativeSweepPoop()
+    fun toggleFavorite(dex: Int): Boolean = nativeToggleFavorite(dex)
     fun caress() = nativeCaress()
     fun rename(nick: String) = nativeRename(nick)
     fun evolve() = nativeEvolve()
@@ -98,7 +101,7 @@ object TamaPokeEngine {
 
     fun readPetSnapshot(): PetSnapshot {
         val a = nativeGetPetState() ?: return PetSnapshot()
-        if (a.size < 44) return PetSnapshot()
+        if (a.size < 49) return PetSnapshot()
         val f = a[43]
         return PetSnapshot(
             speciesId = a[0], level = a[1], fullness = a[2], joy = a[3], energy = a[4],
@@ -107,7 +110,9 @@ object TamaPokeEngine {
             defStat = a[14], speStat = a[15], trAtk = a[16], trDef = a[17], trSpe = a[18],
             medalsMask = a[19], totalMedals = a[20], registeredCount = a[21], gameHi = a[22],
             strHi = a[23], battleWins = a[24], battleStreak = a[25], battleBestStreak = a[26],
-            stepsToday = a[27], eggCracks = a[28], eggRarity = a[29], ceremony = a[30],
+            stepsToday = a[27], stepGoalMask = a[44], memHi = a[45],
+            favDex = listOf(a[46], a[47], a[48]),
+            eggCracks = a[28], eggRarity = a[29], ceremony = a[30],
             awaitingStarter = a[31] != 0, isEgg = a[32] != 0, sleeping = a[33] != 0,
             shiny = a[34] != 0, eating = a[35] != 0, showHeart = a[36] != 0,
             evolving = a[37] != 0, canEvolve = a[38] != 0, canFarewell = a[39] != 0,
@@ -152,6 +157,7 @@ object TamaPokeEngine {
                 name = nativeGetSpeciesName(dex),
                 caught = (f and 1) != 0,
                 shinyCaught = (f and 2) != 0,
+                favorite = (f and 4) != 0,
                 type1 = (f ushr 4) and 15,
                 type2 = (f ushr 8) and 15,
             )
@@ -194,9 +200,12 @@ object TamaPokeEngine {
     private external fun nativeFeedCandy()
     private external fun nativePlayQuick()
     private external fun nativePlayBallResult(score: Int)
+    private external fun nativeMemoryGameResult(matched: Int, cleared: Boolean)
     private external fun nativeTrainStrength(hits: Int): Int
     private external fun nativeToggleSleep()
     private external fun nativeClean()
+    private external fun nativeSweepPoop(): Boolean
+    private external fun nativeToggleFavorite(dex: Int): Boolean
     private external fun nativeCaress()
     private external fun nativeRename(nick: String)
     private external fun nativeEvolve()

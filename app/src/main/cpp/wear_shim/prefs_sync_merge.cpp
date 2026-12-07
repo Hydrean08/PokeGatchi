@@ -58,6 +58,12 @@ bool parseBlob(const uint8_t *data, size_t len, StoreMap &out) {
 }  // namespace
 
 namespace {
+uint8_t readU8(const KvMap &m, const char *k, uint8_t def = 0) {
+  auto it = m.find(k);
+  if (it == m.end() || it->second.size() != sizeof(uint8_t)) return def;
+  return it->second[0];
+}
+
 uint16_t readU16(const KvMap &m, const char *k, uint16_t def = 0) {
   auto it = m.find(k);
   if (it == m.end() || it->second.size() != sizeof(uint16_t)) return def;
@@ -169,7 +175,7 @@ bool wearPrefsMergeBlob(const uint8_t *remoteData, size_t remoteLen, bool remote
 
   mergeBitmask(dst, src, "dexreg");
   mergeBitmask(dst, src, "dexsh");
-  for (const char *k : {"ghi", "shi", "bstrk", "bwin", "bbst", "tmedal"}) {
+  for (const char *k : {"ghi", "mhi", "shi", "bstrk", "bwin", "bbst", "tmedal"}) {
     mergeMaxU16(dst, src, k);
   }
 
@@ -178,8 +184,10 @@ bool wearPrefsMergeBlob(const uint8_t *remoteData, size_t remoteLen, bool remote
   if (rDay > lDay) {
     writeVal<uint32_t>(dst, "stpday", rDay);
     writeVal<uint32_t>(dst, "stpd", rSteps);
-  } else if (rDay == lDay && rSteps > lSteps) {
-    writeVal<uint32_t>(dst, "stpd", rSteps);
+    writeVal<uint8_t>(dst, "stpgm", readU8(src, "stpgm", 0));
+  } else if (rDay == lDay) {
+    if (rSteps > lSteps) writeVal<uint32_t>(dst, "stpd", rSteps);
+    writeVal<uint8_t>(dst, "stpgm", readU8(dst, "stpgm", 0) | readU8(src, "stpgm", 0));
   }
   uint32_t lTot = readU32(dst, "stpt", 0), rTot = readU32(src, "stpt", 0);
   if (rTot > lTot) writeVal<uint32_t>(dst, "stpt", rTot);
@@ -204,7 +212,7 @@ bool wearPrefsMergeBlob(const uint8_t *remoteData, size_t remoteLen, bool remote
              "bond", "tatk", "tdef", "tspe", "gatk", "gdef", "gspe", "sleep",
              "nick", "seen", "strk", "cday", "medal", "mstone", "shy", "eshy",
              "stpk", "eggT2", "crack", "mist", "lend", "bk", "bstr", "stpr", "stps",
-             "mutms"
+             "favd", "mutms"
          }) {
       auto it = src.find(k);
       if (it != src.end()) dst[k] = it->second;
