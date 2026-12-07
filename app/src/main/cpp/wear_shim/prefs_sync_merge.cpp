@@ -188,6 +188,14 @@ bool wearPrefsMergeBlob(const uint8_t *remoteData, size_t remoteLen, bool remote
   mergeOrU32(dst, src, "gbdg");
   mergeOrU32(dst, src, "tmed");
 
+  uint32_t lWthTs = readU32(dst, "wthts", 0), rWthTs = readU32(src, "wthts", 0);
+  if (rWthTs > lWthTs) {
+    for (const char *wk : { "wthk", "wtht", "wsr", "wss", "wthts" }) {
+      auto wit = src.find(wk);
+      if (wit != src.end()) dst[wk] = wit->second;
+    }
+  }
+
   uint32_t lDay = readU32(dst, "stpday", 0), rDay = readU32(src, "stpday", 0);
   uint32_t lSteps = readU32(dst, "stpd", 0), rSteps = readU32(src, "stpd", 0);
   if (rDay > lDay) {

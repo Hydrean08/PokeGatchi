@@ -1,6 +1,8 @@
 #include "pet.h"
 #include "dex.h"
 #include "audio.h"
+#include "types_gen1.h"
+#include <ctime>
 
 void Pet::begin() {
   prefs.begin("tamapoke", false);
@@ -164,7 +166,7 @@ void Pet::tick() {
     goodTicks = 0;
   }
 
-  int dJoy = -1;
+  int dJoy = (weatherMood() > 0 && (ageMinutes % 2U == 1U)) ? 0 : -1;
   if (fullness < 30) dJoy -= 2;
   if (hygiene < 30) dJoy -= 2;
   joy = clamp100(joy + dJoy);
@@ -613,6 +615,66 @@ void Pet::awardGymBadge(int8_t gymIdx) {
   save();
 }
 
+void Pet::setWeather(uint8_t kind, int16_t tempF, uint16_t sunriseM, uint16_t sunsetM, uint32_t epochSec) {
+  weatherKind = kind > WTH_STORM ? WTH_CLEAR : kind;
+  weatherTempF = tempF < -60 ? -60 : (tempF > 140 ? 140 : tempF);
+  sunriseMin = sunriseM < 1440 ? sunriseM : 360;
+  sunsetMin = sunsetM < 1440 ? sunsetM : 1140;
+  weatherEpoch = epochSec;
+  save();
+}
+
+bool Pet::hasFreshWeather(uint32_t nowEpoch) const {
+  if (weatherKind == WTH_NONE || weatherEpoch == 0) return false;
+  if (nowEpoch == 0) return true;
+  if (nowEpoch < weatherEpoch) return (weatherEpoch - nowEpoch) <= 3600U;
+  return (nowEpoch - weatherEpoch) <= WEATHER_STALE_SEC;
+}
+
+int8_t Pet::weatherMood() const {
+  if (isEgg() || !hasFreshWeather(lastSeenEpoch)) return 0;
+  TypePair tp = dexTypes(speciesId);
+  auto hasT = [&](uint8_t t) { return tp.t1 == t || tp.t2 == t; };
+  switch (weatherKind) {
+    case WTH_RAIN:
+      if (hasT(T_WATER) || hasT(T_GRASS)) return 1;
+      if (hasT(T_FIRE) || hasT(T_ROCK) || hasT(T_GROUND)) return -1;
+      return 0;
+    case WTH_SNOW:
+      if (hasT(T_ICE)) return 1;
+      if (hasT(T_GRASS) || hasT(T_DRAGON)) return -1;
+      return 0;
+    case WTH_STORM:
+      if (hasT(T_ELECTRIC)) return 1;
+      if (hasT(T_FLYING)) return -1;
+      return 0;
+    case WTH_CLEAR:
+      return (weatherTempF >= 68 && (hasT(T_FIRE) || hasT(T_GRASS))) ? 1 : 0;
+    case WTH_FOG:
+      return (hasT(T_GHOST) || hasT(T_PSYCHIC)) ? 1 : 0;
+    default:
+      return 0;
+  }
+}
+
+uint8_t Pet::activeHoliday(uint32_t epochSec) {
+  if (epochSec == 0) return HOL_NONE;
+  std::time_t raw = static_cast<std::time_t>(epochSec);
+  std::tm *lt = std::gmtime(&raw);
+  if (!lt) return HOL_NONE;
+  int m = lt->tm_mon + 1;
+  int d = lt->tm_mday;
+  if ((m == 12 && d >= 26) || (m == 1 && d <= 2)) return HOL_NEWYEAR;
+  if (m == 2 && d >= 8 && d <= 15) return HOL_VALENTINE;
+  if (m == 3 && d >= 11 && d <= 18) return HOL_STPAT;
+  if (m == 4 && d >= 1 && d <= 10) return HOL_EASTER;
+  if ((m == 6 && d >= 28) || (m == 7 && d <= 5)) return HOL_JULY4;
+  if ((m == 10 && d >= 24) || (m == 11 && d == 1)) return HOL_HALLOWEEN;
+  if (m == 11 && d >= 20 && d <= 28) return HOL_THANKSGIVING;
+  if (m == 12 && d >= 18 && d <= 25) return HOL_CHRISTMAS;
+  return HOL_NONE;
+}
+
 void Pet::startRunaway() {
   if (isEgg() || ceremony != CER_NONE) return;
   lastEnd = CER_RUNAWAY;
@@ -995,6 +1057,11 @@ void Pet::save() {
   prefs.putUInt("gbdg", gymBadges);
   prefs.putUInt("tmed", trainerMedals);
   prefs.putUShort("ctch", catchCount);
+  prefs.putUChar("wthk", weatherKind);
+  prefs.putShort("wtht", weatherTempF);
+  prefs.putUShort("wsr", sunriseMin);
+  prefs.putUShort("wss", sunsetMin);
+  prefs.putUInt("wthts", weatherEpoch);
   prefs.putUShort("stpr", stepRemainder);
   prefs.putUShort("stps", speedStepRemainder);
   prefs.putString("nick", nick);
@@ -1071,6 +1138,11 @@ void Pet::load() {
   gymBadges = prefs.getUInt("gbdg", 0);
   trainerMedals = prefs.getUInt("tmed", 0);
   catchCount = prefs.getUShort("ctch", 0);
+  weatherKind = prefs.getUChar("wthk", WTH_NONE);
+  weatherTempF = prefs.getShort("wtht", 70);
+  sunriseMin = prefs.getUShort("wsr", 360);
+  sunsetMin = prefs.getUShort("wss", 1140);
+  weatherEpoch = prefs.getUInt("wthts", 0);
   stepRemainder = prefs.getUShort("stpr", 0);
   speedStepRemainder = prefs.getUShort("stps", 0);
   prefs.getString("nick", nick, sizeof(nick));

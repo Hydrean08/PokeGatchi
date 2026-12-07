@@ -396,6 +396,12 @@ void mobileSetLang(uint8_t lang) {
   wearPrefsFlush();
 }
 
+void mobileSetWeather(uint8_t kind, int16_t tempF, uint16_t sunriseMin, uint16_t sunsetMin, uint32_t epochSec) {
+  if (!gInit) return;
+  gPet.setWeather(kind, tempF, sunriseMin, sunsetMin, epochSec);
+  wearPrefsFlush();
+}
+
 void mobileGetNotifSchedule(int32_t out[6]) {
   if (!out) return;
   for (int i = 0; i < 6; i++) out[i] = -1;
@@ -488,9 +494,9 @@ void mobileCloseBattle() {
   gFoePmd.unload();
 }
 
-void mobileFillPetState(int32_t out[54]) {
+void mobileFillPetState(int32_t out[60]) {
   if (!out) return;
-  std::memset(out, 0, 54 * sizeof(int32_t));
+  std::memset(out, 0, 60 * sizeof(int32_t));
   if (!gInit) return;
 
   out[0] = gPet.speciesId;
@@ -549,6 +555,14 @@ void mobileFillPetState(int32_t out[54]) {
   out[51] = static_cast<int32_t>(gPet.gymBadges);
   out[52] = static_cast<int32_t>(gPet.trainerMedals);
   out[53] = gPet.catchCount;
+  uint32_t nowEp = gPet.lastSeenEpoch ? gPet.lastSeenEpoch : rtcEpoch();
+  bool freshW = gPet.hasFreshWeather(nowEp);
+  out[54] = freshW ? gPet.weatherKind : WTH_NONE;
+  out[55] = gPet.weatherTempF;
+  out[56] = gPet.sunriseMin;
+  out[57] = gPet.sunsetMin;
+  out[58] = freshW ? gPet.weatherMood() : 0;
+  out[59] = Pet::activeHoliday(nowEp);
 }
 
 void mobileFillBattleState(int32_t out[26]) {
@@ -642,7 +656,10 @@ const char *mobileStatusText() {
   if (gPet.energy < 25) return T(S_EXHAUSTED);
   if (gPet.joy < 25) return T(S_SAD);
   if (gPet.weight > 60) return T(S_CHUBBY);
-  if (gPet.shiny) return T(S_IS_SHINY);
+  if (gPet.shiny && gPet.ageMinutes < 15) return T(S_IS_SHINY);
+  int8_t wm = gPet.weatherMood();
+  if (wm > 0) return "Loves this weather!";
+  if (wm < 0) return "Dislikes this weather";
   return T(S_HAPPY);
 }
 

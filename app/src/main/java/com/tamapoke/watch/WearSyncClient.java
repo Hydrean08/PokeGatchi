@@ -21,6 +21,7 @@ public final class WearSyncClient {
     private static final String KEY_LAST_LOCAL_MS = "last_local_ms";
     private static final String KEY_LAST_PUSHED_MUT_MS = "last_pushed_mut_ms";
     private static final String KEY_LAST_APPLIED_MS = "last_applied_ms";
+    private static final String KEY_LAST_WEATHER_TS = "last_weather_ts";
 
     private WearSyncClient() {
     }
@@ -75,18 +76,23 @@ public final class WearSyncClient {
         if (SOURCE_WATCH.equals(source)) return false;
 
         long remoteMs = map.getLong("sync_ms", 0L);
+        long weatherTs = map.getLong("weather_ts", 0L);
         byte[] blob = map.getByteArray("nvs_blob");
         if (blob == null || blob.length == 0 || remoteMs <= 0L) return false;
 
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         long lastApplied = prefs.getLong(KEY_LAST_APPLIED_MS, 0L);
-        if (remoteMs <= lastApplied) return false;
+        long lastWeatherTs = prefs.getLong(KEY_LAST_WEATHER_TS, 0L);
+        boolean hasNewWeather = weatherTs > lastWeatherTs;
+        if (remoteMs <= lastApplied && !hasNewWeather) return false;
 
         long lastLocal = prefs.getLong(KEY_LAST_LOCAL_MS, 0L);
         boolean remoteIsNewer = remoteMs > lastLocal;
         boolean ok = nativeMergeSaveToDir(context.getFilesDir().getAbsolutePath(), blob, remoteIsNewer);
         if (ok) {
-            SharedPreferences.Editor ed = prefs.edit().putLong(KEY_LAST_APPLIED_MS, remoteMs);
+            SharedPreferences.Editor ed = prefs.edit();
+            if (remoteMs > lastApplied) ed.putLong(KEY_LAST_APPLIED_MS, remoteMs);
+            if (hasNewWeather) ed.putLong(KEY_LAST_WEATHER_TS, weatherTs);
             if (remoteMs > lastLocal) {
                 ed.putLong(KEY_LAST_LOCAL_MS, remoteMs);
                 ed.putLong(KEY_LAST_PUSHED_MUT_MS, remoteMs);

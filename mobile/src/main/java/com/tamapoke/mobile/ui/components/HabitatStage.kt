@@ -3,6 +3,7 @@ package com.tamapoke.mobile.ui.components
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tamapoke.mobile.engine.PetSnapshot
 import com.tamapoke.mobile.engine.TamaPokeEngine
+import com.tamapoke.mobile.platform.WeatherFetcher
 import com.tamapoke.mobile.ui.theme.TamaColors
 import java.util.Calendar
 import kotlin.math.PI
@@ -86,8 +88,12 @@ fun HabitatStage(
         }
     }
 
-    val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
-    val night = pet.sleeping || hour < 6 || hour >= 20
+    val cal = remember { Calendar.getInstance() }
+    val hour = cal.get(Calendar.HOUR_OF_DAY)
+    val minuteOfDay = hour * 60 + cal.get(Calendar.MINUTE)
+    val skyNight = if (pet.weatherKind > 0) (minuteOfDay < pet.sunriseMin || minuteOfDay >= pet.sunsetMin + 45)
+                   else (hour < 6 || hour >= 20)
+    val night = pet.sleeping || skyNight
     val bathElapsed = if (bathStartMs > 0L) System.currentTimeMillis() - bathStartMs else Long.MAX_VALUE
     val bathActive = bathElapsed in 0L..2999L
     val sweepElapsed = if (sweepStartMs > 0L) System.currentTimeMillis() - sweepStartMs else Long.MAX_VALUE
@@ -111,7 +117,18 @@ fun HabitatStage(
             .border(2.dp, TamaColors.InkDark, RoundedCornerShape(22.dp)).clickable(onClick = onTap),
     ) {
         val pxW = constraints.maxWidth.toFloat(); val pxH = constraints.maxHeight.toFloat()
-        HabitatSceneCanvas(pet.biome, hour, night, timeMs, Modifier.fillMaxSize())
+        HabitatSceneCanvas(
+            biome = pet.biome,
+            hour = hour,
+            night = night,
+            timeMs = timeMs,
+            modifier = Modifier.fillMaxSize(),
+            weatherKind = pet.weatherKind,
+            sunriseMin = pet.sunriseMin,
+            sunsetMin = pet.sunsetMin,
+            holiday = pet.holiday,
+            minuteOfDay = minuteOfDay,
+        )
 
         Canvas(Modifier.fillMaxSize()) {
             if (sweepActive) {
@@ -199,11 +216,27 @@ fun HabitatStage(
         }
         if (pet.sleeping) {
             Text("Zz", color = Color(0xFFBDE4F8), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 42.dp, end = 48.dp))
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 44.dp, end = 16.dp))
         }
-        if (pet.showHeart) {
-            Icon(Icons.Default.Favorite, null, tint = TamaColors.BerryPink,
-                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).size(28.dp))
+        Row(
+            modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (pet.weatherKind > 0) {
+                Text(
+                    "${WeatherFetcher.kindLabel(pet.weatherKind)} ${pet.weatherTempF}°F",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.35f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
+            if (pet.showHeart) {
+                Icon(Icons.Default.Favorite, null, tint = TamaColors.BerryPink, modifier = Modifier.size(26.dp))
+            }
         }
         val statusLabel = if (bathActive) "Splish splash!" else pet.statusText
         Text(statusLabel, color = if (night) Color.White else TamaColors.InkDark,

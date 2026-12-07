@@ -177,6 +177,15 @@ JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeSetA
 JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeSetLang(JNIEnv *, jobject, jint lang) {
   mobileSetLang(static_cast<uint8_t>(lang < 0 ? 0 : lang));
 }
+JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeSetWeather(
+    JNIEnv *, jobject, jint kind, jint tempF, jint sunriseMin, jint sunsetMin, jlong epochSec) {
+  mobileSetWeather(
+      static_cast<uint8_t>(kind < 0 ? 0 : kind),
+      static_cast<int16_t>(tempF),
+      static_cast<uint16_t>(sunriseMin < 0 ? 360 : sunriseMin),
+      static_cast<uint16_t>(sunsetMin < 0 ? 1140 : sunsetMin),
+      static_cast<uint32_t>(epochSec < 0 ? 0 : epochSec));
+}
 JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeStartBattle(JNIEnv *, jobject) {
   return mobileStartBattle() ? JNI_TRUE : JNI_FALSE;
 }
@@ -202,10 +211,10 @@ JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativ
 }
 
 JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetPetState(JNIEnv *env, jobject) {
-  int32_t buf[54];
+  int32_t buf[60];
   mobileFillPetState(buf);
-  jintArray arr = env->NewIntArray(54);
-  if (arr) env->SetIntArrayRegion(arr, 0, 54, buf);
+  jintArray arr = env->NewIntArray(60);
+  if (arr) env->SetIntArrayRegion(arr, 0, 60, buf);
   return arr;
 }
 

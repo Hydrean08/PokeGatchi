@@ -29,13 +29,20 @@ fun HabitatSceneCanvas(
     night: Boolean,
     timeMs: Long,
     modifier: Modifier = Modifier,
+    weatherKind: Int = 0,
+    sunriseMin: Int = 360,
+    sunsetMin: Int = 1140,
+    holiday: Int = 0,
+    minuteOfDay: Int = hour * 60,
 ) {
+    val isDawn = if (weatherKind > 0) (!night && minuteOfDay in sunriseMin until (sunriseMin + 75)) else (hour < 8)
+    val isSunset = if (weatherKind > 0) (!night && minuteOfDay >= (sunsetMin - 15)) else (hour >= 18)
     val skyTop: Color
     val skyBot: Color
     when {
         night -> { skyTop = Color(0xFF0C1224); skyBot = Color(0xFF1E2646) }
-        hour < 8 -> { skyTop = Color(0xFFD16A86); skyBot = Color(0xFFF3B87C) }
-        hour < 18 -> { skyTop = Color(0xFF8FC8EA); skyBot = Color(0xFFDCEEE6) }
+        isDawn -> { skyTop = Color(0xFFD16A86); skyBot = Color(0xFFF3B87C) }
+        !isSunset -> { skyTop = Color(0xFF8FC8EA); skyBot = Color(0xFFDCEEE6) }
         else -> { skyTop = Color(0xFFC75A4A); skyBot = Color(0xFFF0AE64) }
     }
     val baseSoil = BIOME_SOIL[biome.coerceIn(0, BIOME_SOIL.lastIndex)]
@@ -57,8 +64,8 @@ fun HabitatSceneCanvas(
             NIGHT_STARS.forEach { (sx, sy) ->
                 drawRect(Color.White, Offset(w * sx, h * sy), Size(4f, 4f))
             }
-        } else if (hour < 18) {
-            val sunCol = if (hour < 8) Color(0xFFFFD98A) else Color(0xFFFFE79F)
+        } else if (!isSunset) {
+            val sunCol = if (isDawn) Color(0xFFFFD98A) else Color(0xFFFFE79F)
             drawCircle(sunCol, w * 0.056f, Offset(w * 0.77f, h * 0.18f))
             val drift = ((timeMs / 90L) % (w.toInt() + 120)).toFloat() - 60f
             listOf(drift, (drift + w * 0.55f) % (w + 120f) - 60f).forEachIndexed { i, cx ->
@@ -121,6 +128,73 @@ fun HabitatSceneCanvas(
                     val bh = if (b == 0) 12f else 8f
                     drawRect(detail, Offset(w * rx + b * 5f, hor + 6f), Size(2.5f, bh))
                 }
+            }
+        }
+        if (weatherKind == 2 || weatherKind == 3 || weatherKind == 6) {
+            val cc = if (night) Color(0xFF3A4660).copy(alpha = 0.8f) else Color(0xFFBDC8D4).copy(alpha = 0.85f)
+            val drift = ((timeMs / 80L + 140L) % (w.toInt() + 140)).toFloat() - 70f
+            drawRoundRect(cc, Offset(drift - 34f, h * 0.22f), Size(68f, 18f), CornerRadius(9f, 9f))
+            drawCircle(cc, 14f, Offset(drift + 6f, h * 0.23f))
+        }
+        if (weatherKind == 5) {
+            val fc = (if (night) Color(0xFF4A5670) else Color(0xFFE0E8F0)).copy(alpha = 0.72f)
+            val drift = ((timeMs / 100L) % 60L).toFloat()
+            drawRoundRect(fc, Offset(w * 0.08f + drift, hor - 26f), Size(w * 0.45f, 14f), CornerRadius(7f, 7f))
+            drawRoundRect(fc, Offset(w * 0.48f - drift, hor - 12f), Size(w * 0.44f, 14f), CornerRadius(7f, 7f))
+        }
+        if (weatherKind == 3 || weatherKind == 6) {
+            val rc = if (weatherKind == 6) Color(0xFF88AADD) else Color(0xFF6EA8E8)
+            for (i in 0..17) {
+                val rx = ((i * 47L + timeMs / 5L) % w.toInt()).toFloat()
+                val ry = ((i * 59L + timeMs / 3L) % (hor + 16f).toInt()).toFloat()
+                drawLine(rc, Offset(rx, ry), Offset(rx - 4f, ry + 11f), 2f)
+            }
+            if (weatherKind == 6 && (timeMs % 6100L) < 160L) {
+                val lx = w * 0.45f
+                drawLine(Color(0xFFFFE070), Offset(lx, 20f), Offset(lx - 10f, 82f), 3f)
+                drawLine(Color(0xFFFFE070), Offset(lx - 10f, 82f), Offset(lx + 8f, 86f), 3f)
+                drawLine(Color(0xFFFFE070), Offset(lx + 8f, 86f), Offset(lx - 4f, hor - 6f), 3f)
+            }
+        } else if (weatherKind == 4) {
+            for (f in 0..13) {
+                val fx = ((f * 53L + timeMs / 38L) % w.toInt()).toFloat()
+                val fy = ((f * 67L + timeMs / 18L) % (hor + 14f).toInt()).toFloat()
+                drawRect(Color.White, Offset(fx, fy), Size(4f, 4f))
+            }
+        }
+        when (holiday) {
+            1, 5 -> {
+                val cols = listOf(Color.Red, Color.Yellow, Color.Cyan, Color.Magenta)
+                for (i in 0..7) {
+                    if (holiday == 5 && ((timeMs / 400L + i) % 3L) != 0L) continue
+                    val px = ((i * 61L + (if (holiday == 1) timeMs / 35L else 0L)) % w.toInt()).toFloat()
+                    val py = if (holiday == 1) ((i * 73L + timeMs / 22L) % hor.toInt()).toFloat() else (28f + (i % 3) * 24f)
+                    drawRect(cols[i and 3], Offset(px, py), Size(5f, 5f))
+                }
+            }
+            2 -> listOf(0.14f, 0.86f).forEachIndexed { idx, rx ->
+                val hy = hor - 6f - ((timeMs / 60L + idx * 10L) % 14L).toFloat()
+                drawCircle(Color(0xFFF45284), 5f, Offset(w * rx, hy))
+            }
+            3, 4 -> {
+                val c1 = if (holiday == 3) Color(0xFF28C848) else Color(0xFFF4A8E8)
+                val c2 = if (holiday == 3) c1 else Color(0xFF88E0F8)
+                drawCircle(c1, 6f, Offset(w * 0.14f, hor + 10f))
+                drawCircle(c2, 6f, Offset(w * 0.86f, hor + 10f))
+            }
+            6 -> {
+                drawCircle(Color(0xFFF27C1E), 10f, Offset(w * 0.14f, hor + 8f))
+                drawRect(Color(0xFF3A8A32), Offset(w * 0.14f - 2f, hor - 4f), Size(4f, 5f))
+            }
+            7 -> for (i in 0..5) {
+                val lx = ((i * 77L + timeMs / 34L) % w.toInt()).toFloat()
+                val ly = ((i * 59L + timeMs / 24L) % hor.toInt()).toFloat()
+                drawRect(if (i % 2 == 1) Color(0xFFE67E22) else Color(0xFFC0392B), Offset(lx, ly), Size(5f, 3f))
+            }
+            8 -> {
+                val tx = w * 0.14f
+                tri(tx, hor - 38f, tx - 14f, hor + 4f, tx + 14f, hor + 4f, Color(0xFF227C38))
+                drawRect(Color(0xFFFFE070), Offset(tx - 3f, hor - 42f), Size(6f, 6f))
             }
         }
     }

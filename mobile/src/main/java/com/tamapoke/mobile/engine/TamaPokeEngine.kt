@@ -150,6 +150,8 @@ object TamaPokeEngine {
     fun addSteps(delta: Int) = nativeAddSteps(delta)
     fun setAudio(enabled: Boolean, volume: Int) = nativeSetAudio(enabled, volume)
     fun setLang(langIndex: Int) = nativeSetLang(langIndex)
+    fun setWeather(kind: Int, tempF: Int, sunriseMin: Int, sunsetMin: Int, epochSec: Long) =
+        nativeSetWeather(kind, tempF, sunriseMin, sunsetMin, epochSec)
     fun getNotifSchedule(): IntArray = nativeGetNotifSchedule() ?: IntArray(6)
 
     fun startBattle(): Boolean = nativeStartBattle()
@@ -170,7 +172,7 @@ object TamaPokeEngine {
 
     fun readPetSnapshot(): PetSnapshot {
         val a = nativeGetPetState() ?: return PetSnapshot()
-        if (a.size < 54) return PetSnapshot()
+        if (a.size < 60) return PetSnapshot()
         val f = a[43]
         return PetSnapshot(
             speciesId = a[0], level = a[1], fullness = a[2], joy = a[3], energy = a[4],
@@ -183,6 +185,8 @@ object TamaPokeEngine {
             favDex = listOf(a[46], a[47], a[48]),
             boxCount = a[49], farewellCount = a[50],
             gymBadges = a[51], trainerMedals = a[52], catchCount = a[53],
+            weatherKind = a[54], weatherTempF = a[55], sunriseMin = a[56],
+            sunsetMin = a[57], weatherMood = a[58], holiday = a[59],
             eggCracks = a[28], eggRarity = a[29], ceremony = a[30],
             awaitingStarter = a[31] != 0, isEgg = a[32] != 0, sleeping = a[33] != 0,
             shiny = a[34] != 0, eating = a[35] != 0, showHeart = a[36] != 0,
@@ -300,6 +304,7 @@ object TamaPokeEngine {
     private external fun nativeAddSteps(delta: Int)
     private external fun nativeSetAudio(enabled: Boolean, volume: Int)
     private external fun nativeSetLang(lang: Int)
+    private external fun nativeSetWeather(kind: Int, tempF: Int, sunriseMin: Int, sunsetMin: Int, epochSec: Long)
     private external fun nativeGetNotifSchedule(): IntArray?
     private external fun nativeStartBattle(): Boolean
     private external fun nativeStartGymBattle(gymIdx: Int): Boolean

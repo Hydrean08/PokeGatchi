@@ -58,6 +58,7 @@ import com.tamapoke.mobile.platform.StepTracker
 import com.tamapoke.mobile.platform.TamaPokeWidgetProvider
 import com.tamapoke.mobile.platform.UpdatePhase
 import com.tamapoke.mobile.platform.WatchUpdatePusher
+import com.tamapoke.mobile.platform.WeatherFetcher
 import com.tamapoke.mobile.platform.WidgetStateStore
 import com.tamapoke.mobile.ui.screens.BattleScreen
 import com.tamapoke.mobile.ui.screens.HomeScreen
@@ -89,6 +90,9 @@ class MainActivity : ComponentActivity() {
     private var watchUpdateStatus by mutableStateOf("")
     private var watchPushBusy by mutableStateOf(false)
     private var watchPushProgress by mutableStateOf<Float?>(null)
+    private var weatherCity by mutableStateOf("")
+    private var weatherStatus by mutableStateOf("Not configured")
+    private var weatherBusy by mutableStateOf(false)
     private var activeSprite by mutableStateOf<Bitmap?>(null)
     private var foeSprite by mutableStateOf<Bitmap?>(null)
     private var selectedTab by mutableIntStateOf(0)
@@ -297,6 +301,18 @@ class MainActivity : ComponentActivity() {
                         watchUpdateStatus = watchUpdateStatus,
                         watchPushBusy = watchPushBusy,
                         watchPushProgress = watchPushProgress,
+                        weatherCity = weatherCity,
+                        weatherStatus = weatherStatus,
+                        weatherBusy = weatherBusy,
+                        onSetWeatherCity = { q ->
+                            weatherBusy = true
+                            WeatherFetcher.setCityAndFetch(this@MainActivity, q) { _, msg ->
+                                weatherBusy = false
+                                weatherCity = WeatherFetcher.savedCity(this@MainActivity)
+                                weatherStatus = msg
+                                refreshSnapshot()
+                            }
+                        },
                         onToggleSteps = ::onToggleSteps,
                         onToggleNotifs = ::onToggleNotifs,
                         onCheckWatch = {
@@ -392,6 +408,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         syncOptionsWithPermissions()
+        weatherCity = WeatherFetcher.savedCity(this)
+        weatherStatus = WeatherFetcher.savedStatus(this)
+        WeatherFetcher.maybeAutoRefresh(this) {
+            weatherStatus = WeatherFetcher.savedStatus(this)
+            refreshSnapshot()
+        }
         if (TamaPokeEngine.getOptions().first) stepTracker.start()
         refreshSnapshot()
     }

@@ -216,6 +216,19 @@ int main() {
   assert(pet.removeBoxSlot(0));
   assert(pet.boxUsed == 0);
 
+  // Test weather moods & seasonal holidays
+  uint32_t nowEp = pet.lastSeenEpoch ? pet.lastSeenEpoch : 1767225600U;
+  pet.setWeather(WTH_RAIN, 62, 360, 1140, nowEp);
+  assert(pet.hasFreshWeather(nowEp));
+  assert(pet.weatherMood() == -1);  // Charmander (Fire) dislikes rain
+  pet.setWeather(WTH_CLEAR, 75, 360, 1140, nowEp);
+  assert(pet.weatherMood() == 1);   // Charmander loves warm sun
+  assert(!pet.hasFreshWeather(nowEp + 22000U));
+  assert(Pet::activeHoliday(1798156800U) == HOL_CHRISTMAS);  // 2026-12-25 UTC
+  assert(Pet::activeHoliday(1793404800U) == HOL_HALLOWEEN);  // 2026-10-31 UTC
+  assert(Pet::activeHoliday(1778371200U) == HOL_NONE);       // 2026-05-10 UTC
+  pet.setWeather(WTH_NONE, 70, 360, 1140, 0);
+
   // Verify Preferences persisted Charmander speciesId=4 and Wear toggles to disk
   wearPrefsResetMemory();
   wearPrefsSetDir(tmpDir);
@@ -333,6 +346,9 @@ int main() {
     op.putBool("stpk", false);
     op.putShort("dexn", 7);
     op.putUShort("bwin", 11);
+    op.putUChar("wthk", WTH_SNOW);
+    op.putShort("wtht", 28);
+    op.putUInt("wthts", 9999999U);
     op.end();
   }
   wearPrefsMarkMutated(baseMut + 500);
@@ -346,6 +362,9 @@ int main() {
     assert(mp2.begin("tamapoke", true));
     assert(mp2.getShort("dexn", -1) == 25);
     assert(mp2.getUShort("bwin", 0) == 11);
+    assert(mp2.getUChar("wthk", 0) == WTH_SNOW);
+    assert(mp2.getShort("wtht", 0) == 28);
+    assert(mp2.getUInt("wthts", 0) == 9999999U);
     mp2.end();
   }
   assert(wearPrefsGetMutatedMs() == baseMut + 1000);

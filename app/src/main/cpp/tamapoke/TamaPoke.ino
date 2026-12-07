@@ -1386,6 +1386,25 @@ int sceneHour() {
   return e ? (int)((e / 3600) % 24) : 13;
 }
 
+int sceneMinuteOfDay() {
+  uint32_t e = pet.lastSeenEpoch;
+  return e ? (int)((e / 60) % 1440) : 13 * 60;
+}
+
+void sceneSkyPhase(bool &isNight, bool &isDawn, bool &isSunset) {
+  if (pet.hasFreshWeather(pet.lastSeenEpoch)) {
+    int m = sceneMinuteOfDay();
+    isNight = (m < (int)pet.sunriseMin || m >= (int)pet.sunsetMin + 45);
+    isDawn = (!isNight && m < (int)pet.sunriseMin + 75);
+    isSunset = (!isNight && m >= (int)pet.sunsetMin - 15);
+    return;
+  }
+  int h = sceneHour();
+  isNight = (h < 6 || h >= 20);
+  isDawn = (!isNight && h < 8);
+  isSunset = (!isNight && h >= 18);
+}
+
 // suelo de cada bioma de dia (de noche se mezcla hacia el azul nocturno)
 static const uint16_t BIOME_SOIL[6] = {
   C565(0x7e, 0xc0, 0x7f),  // 0 pradera
@@ -1406,28 +1425,103 @@ void drawClouds(uint32_t now, uint16_t col) {
   }
 }
 
-void drawScene(uint8_t biome, uint32_t now, bool night) {
-  int h = sceneHour();
-  uint16_t top, bot;
-  if (night)            { top = C565(0x0c, 0x12, 0x24); bot = C565(0x1e, 0x26, 0x46); }
-  else if (h < 8)       { top = C565(0xd1, 0x6a, 0x86); bot = C565(0xf3, 0xb8, 0x7c); }  // amanecer
-  else if (h < 18)      { top = C565(0x8f, 0xc8, 0xea); bot = C565(0xdc, 0xee, 0xe6); }  // dia
-  else                  { top = C565(0xc7, 0x5a, 0x4a); bot = C565(0xf0, 0xae, 0x64); }  // atardecer
+void drawWeatherOverlay(uint32_t now, bool night) {
+  if (!pet.hasFreshWeather(pet.lastSeenEpoch)) return;
+  uint8_t wk = pet.weatherKind;
+  if (wk == WTH_CLOUDY || wk == WTH_RAIN || wk == WTH_STORM) {
+    drawClouds(now + 4000, night ? C565(0x3a, 0x46, 0x60) : C565(0xc2, 0xcd, 0xd8));
+  }
+  if (wk == WTH_FOG) {
+    uint16_t fc = night ? C565(0x4a, 0x56, 0x70) : C565(0xdc, 0xe4, 0xec);
+    gfx->fillRoundRect(40 + ((now / 70) % 60), HORIZON - 36, 180, 12, 6, fc);
+    gfx->fillRoundRect(220 - ((now / 90) % 50), HORIZON - 18, 210, 14, 7, fc);
+  }
+  if (wk == WTH_RAIN || wk == WTH_STORM) {
+    uint16_t rc = (wk == WTH_STORM) ? C565(0x88, 0xaa, 0xdd) : C565(0x6e, 0xa8, 0xe8);
+    for (int i = 0; i < 18; i++) {
+      int rx = (i * 41 + now / 5) % LCD_WIDTH;
+      int ry = (i * 53 + now / 3) % (HORIZON + 20);
+      gfx->drawLine(rx, ry, rx - 4, ry + 11, rc);
+    }
+    if (wk == WTH_STORM && (now % 6100) < 160) {
+      int lx = 130 + (int)((now / 6100) * 89 % 200);
+      gfx->drawLine(lx, 56, lx - 12, 118, UI_BAR_WARN);
+      gfx->drawLine(lx - 12, 118, lx + 8, 122, UI_BAR_WARN);
+      gfx->drawLine(lx + 8, 122, lx - 6, HORIZON - 10, UI_BAR_WARN);
+    }
+  } else if (wk == WTH_SNOW) {
+    for (int f = 0; f < 14; f++) {
+      int fx = (f * 47 + now / 38) % LCD_WIDTH;
+      int fy = (f * 61 + now / 18) % (HORIZON + 18);
+      gfx->fillRect(fx, fy, 4, 4, UI_WHITE);
+    }
+  }
+}
 
-  // cielo en bandas
+void drawHolidayOverlay(uint32_t now, bool night) {
+  uint8_t hol = Pet::activeHoliday(pet.lastSeenEpoch);
+  if (hol == HOL_NONE) return;
+  if (hol == HOL_NEWYEAR || hol == HOL_JULY4) {
+    static const uint16_t COLS[4] = { 0xF800, 0xFFE0, 0x07FF, 0xF81F };
+    for (int i = 0; i < 8; i++) {
+      int px = (i * 61 + (hol == HOL_NEWYEAR ? now / 35 : 0)) % LCD_WIDTH;
+      int py = (hol == HOL_NEWYEAR) ? ((i * 73 + now / 22) % HORIZON) : (68 + (i % 3) * 28);
+      if (hol == HOL_JULY4 && ((now / 400 + i) % 3) != 0) continue;
+      gfx->fillRect(px, py, 5, 5, COLS[i & 3]);
+    }
+  } else if (hol == HOL_VALENTINE) {
+    uint16_t hc = C565(0xf4, 0x52, 0x84);
+    for (int i = 0; i < 2; i++) {
+      int hx = (i == 0 ? 74 : 386) + UI_DX;
+      int hy = HORIZON + 8 - (int)((now / 60 + i * 12) % 16);
+      gfx->fillCircle(hx - 3, hy, 4, hc);
+      gfx->fillCircle(hx + 3, hy, 4, hc);
+      gfx->fillTriangle(hx - 7, hy + 2, hx + 7, hy + 2, hx, hy + 10, hc);
+    }
+  } else if (hol == HOL_STPAT || hol == HOL_EASTER) {
+    uint16_t c = (hol == HOL_STPAT) ? C565(0x28, 0xc8, 0x48) : C565(0xf4, 0xa8, 0xe8);
+    gfx->fillCircle(66 + UI_DX, HORIZON + 14, 6, c);
+    gfx->fillCircle(398 + UI_DX, HORIZON + 14, 6, (hol == HOL_EASTER) ? C565(0x88, 0xe0, 0xf8) : c);
+  } else if (hol == HOL_HALLOWEEN) {
+    gfx->fillCircle(68 + UI_DX, HORIZON + 14, 11, C565(0xf2, 0x7c, 0x1e));
+    gfx->fillRect(66 + UI_DX, HORIZON, 4, 5, C565(0x3a, 0x8a, 0x32));
+  } else if (hol == HOL_THANKSGIVING) {
+    for (int i = 0; i < 6; i++) {
+      int lx = (i * 77 + now / 34) % LCD_WIDTH;
+      int ly = (i * 59 + now / 24) % HORIZON;
+      gfx->fillRect(lx, ly, 5, 3, (i % 2) ? C565(0xe6, 0x7e, 0x22) : C565(0xc0, 0x39, 0x2b));
+    }
+  } else if (hol == HOL_CHRISTMAS) {
+    int tx = 68 + UI_DX;
+    gfx->fillTriangle(tx, HORIZON - 44, tx - 18, HORIZON + 6, tx + 18, HORIZON + 6, C565(0x22, 0x7c, 0x38));
+    gfx->fillRect(tx - 3, HORIZON - 48, 6, 6, UI_BAR_WARN);
+    gfx->fillRect(tx - 6, HORIZON - 16, 4, 4, ((now / 350) & 1) ? 0xF800 : 0xFFE0);
+    gfx->fillRect(tx + 4, HORIZON - 8, 4, 4, ((now / 350) & 1) ? 0x07FF : 0xF800);
+  }
+  (void)night;
+}
+
+void drawScene(uint8_t biome, uint32_t now, bool night) {
+  bool sNight = night, sDawn = false, sSunset = false;
+  sceneSkyPhase(sNight, sDawn, sSunset);
+  uint16_t top, bot;
+  if (night)         { top = C565(0x0c, 0x12, 0x24); bot = C565(0x1e, 0x26, 0x46); }
+  else if (sDawn)    { top = C565(0xd1, 0x6a, 0x86); bot = C565(0xf3, 0xb8, 0x7c); }
+  else if (!sSunset) { top = C565(0x8f, 0xc8, 0xea); bot = C565(0xdc, 0xee, 0xe6); }
+  else               { top = C565(0xc7, 0x5a, 0x4a); bot = C565(0xf0, 0xae, 0x64); }
+
   for (int y = 0; y < HORIZON; y += 8)
     gfx->fillRect(0, y, LCD_WIDTH, 8, lerp565(top, bot, y, HORIZON));
 
-  // sol o luna
   if (night) {
     gfx->fillCircle(360, 78, 24, C565(0xe8, 0xee, 0xf5));
-    gfx->fillCircle(370, 72, 22, lerp565(top, bot, 78, HORIZON));  // creciente
+    gfx->fillCircle(370, 72, 22, lerp565(top, bot, 78, HORIZON));
     for (auto &st : STARS) gfx->fillRect(st[0], st[1], 4, 4, UI_WHITE);
-  } else if (h < 18) {
-    gfx->fillCircle(360, 84, 26, h < 8 ? C565(0xff, 0xd9, 0x8a) : C565(0xff, 0xe7, 0x9f));
+  } else if (!sSunset) {
+    gfx->fillCircle(360, 84, 26, sDawn ? C565(0xff, 0xd9, 0x8a) : C565(0xff, 0xe7, 0x9f));
     drawClouds(now, C565(0xff, 0xff, 0xff));
   } else {
-    gfx->fillCircle(CX, HORIZON - 6, 34, C565(0xff, 0xf1, 0xc8));  // sol poniente
+    gfx->fillCircle(CX, HORIZON - 6, 34, C565(0xff, 0xf1, 0xc8));
   }
 
   // mar de la playa: una franja de agua sobre la arena
@@ -1476,6 +1570,8 @@ void drawScene(uint8_t biome, uint32_t now, bool night) {
       for (int b = -1; b <= 1; b++)
         gfx->fillRect(gx + b * 5, HORIZON + 6, 2, 8 + (b == 0 ? 4 : 0), dk);
   }
+  drawWeatherOverlay(now, night);
+  drawHolidayOverlay(now, night);
 }
 
 // primera partida: elige inicial entre Bulbasaur / Charmander / Squirtle
@@ -1745,8 +1841,9 @@ bool render() {
     renderCard();
     return true;
   }
-  int h = sceneHour();
-  gNight = pet.sleeping || h < 6 || h >= 20;
+  bool sNight = false, sDawn = false, sSunset = false;
+  sceneSkyPhase(sNight, sDawn, sSunset);
+  gNight = pet.sleeping || sNight;
   // drawScene cubre la pantalla completa (LCD_WIDTH x LCD_HEIGHT): sin fillScreen(NEGRO) previo para
   // que un flush DMA solapado nunca capture negro a medias (anti-parpadeo)
   drawScene(pet.isEgg() ? 0 : DEX_TBL[pet.speciesId].biome, millis(), gNight);
@@ -3306,6 +3403,16 @@ void drawBattery() {
 
 void drawHeader(const char *name, uint16_t nameColor, const char *msg) {
   drawBattery();
+  if (pet.hasFreshWeather(pet.lastSeenEpoch)) {
+    static const char *const W_SYM[7] = { "", "SUN", "CLD", "RAIN", "SNOW", "FOG", "STRM" };
+    uint8_t wk = pet.weatherKind < 7 ? pet.weatherKind : 0;
+    char wb[18];
+    snprintf(wb, sizeof(wb), "%dF %s", (int)pet.weatherTempF, W_SYM[wk]);
+    gfx->setTextColor(inkColor());
+    setSize(1);
+    setCur(centerX(wb, 1), 30);
+    printT(wb);
+  }
   gfx->setTextColor(nameColor);
   setSize(3);
   setCur(centerX(name, 3), 52);
@@ -3867,6 +3974,9 @@ const char *statusMsg() {
   if (pet.joy < 25) return T(S_SAD);
   if (pet.weight > 60) return T(S_CHUBBY);
   if (pet.shiny && pet.ageMinutes < 15) return T(S_IS_SHINY);
+  int8_t wm = pet.weatherMood();
+  if (wm > 0) return "Loves this weather!";
+  if (wm < 0) return "Dislikes this weather";
   return T(S_HAPPY);
 }
 

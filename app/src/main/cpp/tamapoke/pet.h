@@ -27,6 +27,29 @@ enum : uint8_t {
   STEP_GOAL_5K  = 1 << 2,
 };
 
+enum WeatherKind : uint8_t {
+  WTH_NONE = 0,
+  WTH_CLEAR = 1,
+  WTH_CLOUDY = 2,
+  WTH_RAIN = 3,
+  WTH_SNOW = 4,
+  WTH_FOG = 5,
+  WTH_STORM = 6,
+};
+
+enum HolidayKind : uint8_t {
+  HOL_NONE = 0,
+  HOL_NEWYEAR = 1,
+  HOL_VALENTINE = 2,
+  HOL_STPAT = 3,
+  HOL_EASTER = 4,
+  HOL_JULY4 = 5,
+  HOL_HALLOWEEN = 6,
+  HOL_THANKSGIVING = 7,
+  HOL_CHRISTMAS = 8,
+};
+#define WEATHER_STALE_SEC 21600U
+
 // milisegundos que faltan hasta `deadline` (0 si ya paso, o si deadline==0:
 // "temporizador inactivo"). Todos los temporizadores del juego (dialogos,
 // animaciones) se guardan como un instante absoluto "deadline = millis() +
@@ -122,6 +145,11 @@ public:
   uint32_t gymBadges = 0;
   uint32_t trainerMedals = 0;
   uint16_t catchCount = 0;
+  uint8_t weatherKind = WTH_NONE;
+  int16_t weatherTempF = 70;
+  uint16_t sunriseMin = 360;
+  uint16_t sunsetMin = 1140;
+  uint32_t weatherEpoch = 0;
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   void update(uint32_t nowMs);  // llamar en cada loop()
@@ -148,6 +176,10 @@ public:
   bool registerCaughtMon(const BoxMon &mon);
   void awardGymBadge(int8_t gymIdx);
   void checkTrainerMedals();
+  void setWeather(uint8_t kind, int16_t tempF, uint16_t sunriseM, uint16_t sunsetM, uint32_t epochSec);
+  bool hasFreshWeather(uint32_t nowEpoch) const;
+  int8_t weatherMood() const;
+  static uint8_t activeHoliday(uint32_t epochSec);
 
   // stats de combate: base real de gen 1 x genes + nivel + entrenamiento
   uint16_t atkStat() const;

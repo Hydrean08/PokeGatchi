@@ -44,6 +44,7 @@ object PhoneWearSyncClient {
         val req = PutDataMapRequest.create(SYNC_PATH).apply {
             dataMap.putByteArray("nvs_blob", blob)
             dataMap.putLong("sync_ms", syncMs)
+            dataMap.putLong("weather_ts", WeatherFetcher.lastFetchSec(context))
             dataMap.putString("source", SOURCE_PHONE)
         }.asPutDataRequest().setUrgent()
 

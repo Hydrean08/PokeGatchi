@@ -21,9 +21,14 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +52,10 @@ fun SettingsScreen(
     watchUpdateStatus: String,
     watchPushBusy: Boolean,
     watchPushProgress: Float?,
+    weatherCity: String,
+    weatherStatus: String,
+    weatherBusy: Boolean,
+    onSetWeatherCity: (String) -> Unit,
     onToggleSteps: (Boolean) -> Unit,
     onToggleNotifs: (Boolean) -> Unit,
     onCheckWatch: () -> Unit,
@@ -136,6 +145,30 @@ fun SettingsScreen(
                     }
                 }
                 Text("Home Screen Widget: long-press home screen → Widgets → PokeGatchi Partner.", fontSize = 12.sp, color = TamaColors.InkMuted)
+            }
+        }
+
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
+            var cityInput by remember(weatherCity) { mutableStateOf(weatherCity) }
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Live Weather & Habitat Sky", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TamaColors.InkDark)
+                Text(weatherStatus, fontSize = 12.sp, color = TamaColors.CobaltBlue, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = cityInput,
+                    onValueChange = { cityInput = it },
+                    label = { Text("City or ZIP") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = { onSetWeatherCity(cityInput) },
+                    enabled = !weatherBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = TamaColors.EmeraldOk),
+                ) {
+                    Text(if (weatherBusy) "Fetching Weather…" else "Set & Refresh Weather", fontWeight = FontWeight.Bold)
+                }
+                Text("Syncs real sky, temperature, and type weather moods to your Watch.", fontSize = 11.sp, color = TamaColors.InkMuted)
             }
         }
 
