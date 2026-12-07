@@ -2,10 +2,10 @@
 
 Standalone Wear OS & Android Phone virtual-pet companion based on **[socquique/TamaPoke](https://github.com/socquique/TamaPoke)** — raise, evolve, catch, trade, and battle **386 Pokémon across Kanto, Johto, and Hoenn** (plus shinies) on your Wear OS smartwatch or Android phone.
 
-Runs the C++17 game engine, bundled Kanto + optional Johto/Hoenn animated sprite packs from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab), 9 languages, 18-type matchup battles & 24 League Gyms, 2-player LAN/Bluetooth battles & trading, live weather/seasonal holidays, and 16 kHz square-wave sound synth natively via Android NDK.
+Runs the C++17 game engine, bundled Kanto + optional Johto/Hoenn animated sprite packs from [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab), 9 languages, 18-type matchup battles & 24 League Gyms, Poké/Great/Ultra/Shiny Ball wild catching with time/weather spawns, 2-player LAN/Bluetooth battles & trading, live weather/seasonal holidays, and 16 kHz square-wave sound synth natively via Android NDK.
 
 - **Wear OS (`:app`):** Tested on Samsung Galaxy Watch 7 (44mm, Wear OS 6 / Android 16) · Wear OS 3.0+ (`minSdk 30`)
-- **Android Phone (`:mobile`):** Full portrait Jetpack Compose UI, Home Screen Widget, Wear Data Layer watch sync, and 2-player LAN / Bluetooth battles · Android 8.0+ (`minSdk 26`)
+- **Android Phone (`:mobile`):** Full portrait Jetpack Compose UI, Home Screen Widget, Wear Data Layer watch sync, and 2-player LAN / Bluetooth battles & trading · Android 8.0+ (`minSdk 26`)
 
 ---
 
@@ -14,146 +14,116 @@ Runs the C++17 game engine, bundled Kanto + optional Johto/Hoenn animated sprite
 1. Download **`PokeGatchi-Phone-*.apk`** from the **[Releases](../../releases)** page onto your Android phone.
 2. Tap the APK to install (allow **Install unknown apps** if prompted), or via ADB: `adb install -r PokeGatchi-Phone-*.apk`.
 3. **Home Screen Widget:** Long-press your phone home screen → **Widgets** → **PokeGatchi Partner** to display your Pokémon's sprite, level, status bar, and daily steps.
-
-### Phone App Features
-- **Home, Weather & Holidays:** Real-time day/night & sunrise/sunset habitat synced with Open-Meteo **Live Weather** (rain/snow/fog/thunderstorms, temperature badge, type weather moods), **Seasonal Holidays** (8 calendar events), tap-to-sweep poop with broom FX, Egg Region Picker (`Kanto`/`Johto`/`Hoenn`/`All`), Daily Step Goals (`500`/`2K`/`5K`), **Memory Match** + Ball Juggle + Punching Bag minigames, **Pokémon Box (36 slots)** with 3-day Farewell archiving & partner swap, and **Trainer Profile (30 Medals & 24 Badges)**.
-- **Battle, Catch & Link Trade:** 18-type matchup arena (`Dark`/`Steel`/`Fairy` included), Wild Battle **Catch to Box**, **24 League Gyms** (Kanto, Johto, Hoenn), plus **LAN Wi-Fi** and **Bluetooth** 2-player link battles and **2-Player Link Trading**.
-- **Pokédex (386 Species):** Filterable Kanto/Johto/Hoenn grid with Up to 3 **Favorite** eggshelf pins, thumbnails, silhouettes, stats, and shiny toggle.
-- **Settings, Region Packs & Watch Sync:** Live Weather city picker, on-demand **Johto & Hoenn Sprite Pack** downloads + Wear transfer to Watch, Step Counter, Care Alerts, Sound, 9 languages, Wear Data Layer sync, and in-app Phone & Watch APK updates.
+4. **In-App Updates:** Open **Settings → App Update → Check Update** anytime to pull the latest Phone and Watch releases directly inside the app.
 
 ---
 
 ## Install on Your Watch (No Coding Required)
 
-Download the latest `.apk` from the **[Releases](../../releases)** page, then install it using either your Android phone or a PC.
+Download `PokeGatchi-WearOS-*.apk` from the **[Releases](../../releases)** page, then install it using either your Android phone or a PC.
 
 ### Option A: From Your Android Phone (Easiest)
 
-1. Download the APK (`PokeGatchi-WearOS-*.apk`) onto your phone.
-2. On your watch, enable **Developer options**:
-   - **Settings → About watch → Software information** → tap **Software version** 7 times until Developer mode turns on.
-3. On your watch, enable **ADB debugging** and **Wireless debugging**:
-   - **Settings → Developer options → ADB debugging** (ON)
-   - **Settings → Developer options → Wireless debugging** (ON, make sure watch is on the same Wi-Fi as your phone)
-38. 4. Use a Wear OS sideloading app on your phone (such as **Wear Installer 2** or **Bugjaeger**) to pair with your watch's Wireless debugging IP/port/code and send the APK.
-39.    - *(Optional, recommended)* If using **Bugjaeger**, open its **Shell** tab while still connected and run once so future phone-to-watch updates work without ADB:
-40.      ```bash
-41.      appops set com.pokegatchi.app REQUEST_INSTALL_PACKAGES allow
-42.      ```
-43. 5. Turn off **Wireless debugging** afterward to save battery.
-44.
-45. ### Option B: From a PC / Mac / Linux via ADB
-46.
-47. 1. Install [Android Platform Tools (`adb`)](https://developer.android.com/tools/releases/platform-tools).
-48. 2. Enable **Developer options → ADB debugging → Wireless debugging** on your watch (on the same Wi-Fi network as your computer).
-49. 3. Tap **Pair new device** on the watch, then run:
-50.    ```bash
-51.    adb pair <watch-ip>:<pairing-port> <6-digit-code>
-52.    adb connect <watch-ip>:<wireless-debugging-port>
-53.    adb install -r PokeGatchi-WearOS-*.apk
-54.    adb shell appops set com.pokegatchi.app REQUEST_INSTALL_PACKAGES allow
-55.    ```
-56.    *(Use the port shown on the main **Wireless debugging** screen for `adb connect`, which differs from the pairing port. The `appops` line grants one-time install permission so future releases can be pushed straight from the phone app without turning ADB back on.)*
-57. 4. Turn off **Wireless debugging** on the watch afterward to save battery.
-58.
-59. ### Updating the Watch from Your Phone
-60.
-61. After installing once on both your phone and watch, future releases can be pushed over Wear Data Layer Bluetooth without ADB:
-62. 1. On your phone, open **Settings → App Update → Check**, then tap **Push Latest Update to Watch** (keeps phone and watch nearby for the ~4–5 min Bluetooth transfer).
-63. 2. On your watch, tap the **PokeGatchi update ready** notification (or open PokeGatchi on the watch) to confirm the update prompt.
-64.    - *(Note: If your watch did not get the one-time `appops` command above and hides the "Install unknown apps" setting, run `adb shell appops set com.pokegatchi.app REQUEST_INSTALL_PACKAGES allow` once and retry.)*
+1. Download **`PokeGatchi-WearOS-*.apk`** onto your phone.
+2. On your watch, enable **Developer options**: **Settings → About watch → Software information** → tap **Software version** 7 times.
+3. On your watch, enable **ADB debugging** and **Wireless debugging** under **Settings → Developer options** (same Wi-Fi as your phone).
+4. Use a Wear OS sideloading app on your phone (such as **Wear Installer 2** or **Bugjaeger**) to pair with your watch and send the APK.
+   - *(Optional, recommended)* In **Bugjaeger → Shell**, run once so future phone-to-watch updates install without ADB:
+     ```bash
+     appops set com.pokegatchi.app REQUEST_INSTALL_PACKAGES allow
+     ```
+5. Turn off **Wireless debugging** afterward to save battery.
+
+### Option B: From a PC / Mac / Linux via ADB
+
+```bash
+adb pair <watch-ip>:<pairing-port> <6-digit-code>
+adb connect <watch-ip>:<wireless-debugging-port>
+adb install -r PokeGatchi-WearOS-*.apk
+adb shell appops set com.pokegatchi.app REQUEST_INSTALL_PACKAGES allow
+```
+
+### Updating the Watch from Your Phone
+
+After installing once on both your phone and watch:
+1. Open Phone **Settings → App Update → Check Update**, then tap **Push Latest Update to Watch** (keeps phone and watch nearby during transfer).
+2. On your watch, tap the **PokeGatchi update ready** notification (or open PokeGatchi) and confirm install.
 
 ---
 
-## Controls
+## How PokeGatchi Works
+
+### 1. Lifecycle, Hatching & Daily Care
+- **First Partner & Eggs:** Your very first egg lets you choose a classic Kanto starter (`Bulbasaur`, `Charmander`, or `Squirtle`). Every egg afterward is rolled across **Common**, **Rare**, and **Legendary** tiers (Legendaries unlock once you register 25+ Pokédex entries; **Favorite** up to 3 species in the Pokédex for a **25% egg roll chance** toward those lines).
+- **Egg Region Picker:** Before tapping an egg open, pick **Kanto (#1–151)**, **Johto (#152–251)**, **Hoenn (#252–386)**, or **All** (from the Egg view on Phone or Watch).
+- **Hatching:** Tap the egg **3 times**, walk **300 steps**, or wait **3 minutes**. Base shiny egg odds are **1/48** (`1/24` after a 3-day Farewell), improving with care streak and bond down to **1/8**.
+- **Needs (`0–100`):** Keep **Food**, **Joy**, **Energy**, and **Hygiene** healthy. Each species also has a hidden **Favorite Berry** (Red, Blue, or Green) that restores extra Food + Joy and reveals itself on the profile once found.
+- **Poop Sweep & Sleep:** Tap pixel poop piles directly to sweep them with a broom (`+20` Hygiene, `+1` Bond) or hit **Clean** for a full bath. Putting your partner to **Sleep** recovers Energy fast and slows stat decay ~4×.
+- **Care Slip-ups & Offline Grace:** Letting any stat hit `≤ 10` logs a care slip-up (delaying evolution by `+1` level per slip-up); all four stats at `0` for 1 hour triggers a sad **Runaway** CTA. When the app is closed, stats gently floor at `15` so your Pokémon will never run away offline.
+- **Evolution & 3-Day Farewell:** Once your Pokémon reaches its evolution level (`+ care slip-ups`) with all stats `≥ 40`, tap **EVOLVE!** (or **Keep form** to postpone). **Eevee** evolves across `Vaporeon`, `Jolteon`, `Flareon` (plus `Espeon` and `Umbreon` when Johto is installed), prioritizing unregistered forms. Final-form Pokémon aged **3+ days** can trigger a **Farewell** (sending them into your **Box**, blessing your next egg, and awarding `+1` Shiny Ball) — or choose **Stay together** to raise them indefinitely.
+
+### 2. Minigames, Training & Step Goals
+- **Ball Juggle (`Play → Ball`):** Physics-based juggling minigame that burns Weight, boosts **Joy**, raises **Bond**, and trains **SPD** (`trSpe`).
+- **Memory Match (`Play → Match`):** 12-card (6-pair), 60-second Pokédex card-matching game boosting **Joy** and **Bond**.
+- **Punching Bag (`TRAIN`):** 10-second tap blitz that trains **ATK** (`trAtk`) and burns Weight. *(12 consecutive well-cared hours also grant `+1 DEF` automatically.)*
+- **Step Counter & Daily Step Goals (`500` / `2K` / `5K`):** Uses `Sensor.TYPE_STEP_COUNTER` only when opened/foregrounded (zero background battery drain). Every **100 steps** cracks eggs (`300` hatches) or burns `-2` Weight, `+2` Joy, `+2m` age; every **500 steps** grants `+1 SPD` + `+1 Bond`. Crossing **500 / 2,000 / 5,000** daily steps unlocks milestone Joy, Bond, XP, and Poké/Great/Ultra Balls.
+
+### 3. Battle Arena, 24 Gyms, Poké Balls & Wild Catching
+- **18-Type Matchup Arena:** Real `ATK / DEF / SPD` stats + `0×` / `0.5×` / `1×` / `2×` / `4×` dual-type effectiveness (`Normal` through `Dark`, `Steel`, `Fairy`), `1.5×` STAB, Speed-weighted crits, and Charge management (`TACKLE` builds `+1`, **Signature Type Move** costs `1` Charge, `GUARD` halves damage & heals `+10% HP`).
+- **Time-of-Day & Live Weather Wild Spawns:** Wild encounters adapt to your local clock (`Day` / `Dawn-Sunset` / `Night`) and Open-Meteo **Live Weather** (~70% weighted toward weather/time-matching types; non-Boss `Ghost` and `Dark` Pokémon only appear at **Night** or in **Fog**). Boss challengers appear every **5-win streak**.
+- **Wild Shiny Odds:** **1/128** in normal wild battles and **1/32** on Boss encounters.
+- **Poké Ball Inventory & Catch Rates (1 throw per wild victory; breaks out = flees):**
+
+| Ball | Bag Cap | Effect | How to Earn |
+|---|---|---|---|
+| **Poké Ball** | 15 | **1.0×** (`55%` Common / `28%` Rare-Mid / `12%` Final / `5%` Boss-Leg) | `+2` Daily first care, `+1` at `500` steps |
+| **Great Ball** | 10 | **1.6×** catch multiplier (`~88%` Common / `~44%` Mid / `~19%` Final) | `+1` Gym rematch, `+1` at `2,000` steps |
+| **Ultra Ball** | 5 | **2.3×** catch multiplier (`90%` cap / `~64%` Mid / `~27%` Final) | `+2` New Gym Badge, `+1` at `5,000` steps |
+| **Shiny Ball** | 3 | **100% guaranteed catch** on Shiny Pokémon *(Shiny-only)* | `+1` 3-Day Farewell, `+1` every 7-day Streak, `+1` completing any 8-Badge League |
+
+*(Gym Badges also grant up to `+5%` bonus catch rate; regular catches cap at `90%`.)*
+- **24 League Gyms & 30 Medals:** Challenge **Brock → Giovanni (Kanto)**, **Falkner → Clair (Johto)**, and **Roxanne → Wallace (Hoenn)** for all **24 Badges**, and track 30 lifetime achievements in Phone **Trainer Profile** (and Watch Stat Card Page 3).
+
+### 4. Pokémon Box, Partner Swap & 2-Player Link Play
+- **Pokémon Box (36 Slots):** Stores caught wild Pokémon and 3-day Farewell graduates with their full IVs, training stats, ribbons, Shiny state, and nicknames. Swap any Box Pokémon into the active slot anytime from Watch (`BOX` on Stat Card Page 0) or Phone (**Box**), or release duplicates.
+- **2-Player Link Battles & Link Trades (Phone):** Over the same Wi-Fi LAN (`NsdManager` + TCP or manual IP) or paired **Bluetooth** RFCOMM, host or join a friend for turn-based PvP battles or trade active/Box Pokémon directly across devices.
+
+### 5. Live Weather, Seasonal Holidays & 386 Region Sprite Packs
+- **Live Weather & Type Moods:** Enter any City/ZIP under **Phone Settings → Live Weather** (powered by keyless Open-Meteo). Syncs real sunrise/sunset times, rain/snow/fog/thunderstorm visuals, temperature pill, and weather moods to your Watch (`Fire` loves warm sun, `Water`/`Grass` love rain, `Ice` loves snow, `Electric` loves storms — loved weather halves Joy drain!).
+- **8 Seasonal Holidays:** Calendar habitat decorations automatically appear around **New Year**, **Valentine's**, **St. Patrick's**, **Easter**, **July 4**, **Halloween**, **Thanksgiving**, and **Christmas**.
+- **386 Pokémon & On-Demand Region Sprite Packs:** Kanto (**#1–151**) animated sprites + all **386** Pokédex thumbnails are bundled inside the ~53 MB APKs. Download optional **Johto (#152–251, 28 MB)** and **Hoenn (#252–386, 39 MB)** animated sprite packs in **Phone Settings** and push them straight to your Watch over Bluetooth (`ChannelClient`).
+
+---
+
+## Watch Controls & Extras
 
 | Input | Action |
 |---|---|
-| **Tap** | Hatch egg, pet creature, press bottom icons (Feed / Play / Sleep Light / Bath), navigate menus |
-| **Swipe left / right** | Open Pokédex gallery; flip pages in gallery & stat card |
-| **Swipe up** | Open Stat Card (Profile / Battle / Medals / Progress & Steps; tap name on Profile to rename) |
-| **Swipe down** | Open Settings (Clock, Sound, Brightness, 9 UI languages, **Steps** toggle, **Alerts** toggle) |
-| **Long press (3s)** on creature | Release dialog |
-| **Watch Back button** | Close active overlay/minigame/gallery, or save & exit from main screen |
-| **Touch / rotary bezel** | Flip pages in Pokédex gallery and Stat Card |
+| **Tap** | Hatch egg / change Egg Region, caress partner, sweep poop, use Feed / Play / Sleep / Clean dock |
+| **Swipe left / right** | Open Pokédex gallery (25 pages); flip gallery pages & Stat Card tabs |
+| **Swipe up** | Open Stat Card (Profile + Box / Battle + Balls / Trainer / Progress + Step Goals; tap name to rename) |
+| **Swipe down** | Open Settings (Clock, Sound, Brightness, 9 languages, **Steps**, **Alerts**) |
+| **Long press (3s)** | Release active Pokémon dialog |
+| **Back button / Rotary bezel** | Close overlays/minigames or exit cleanly; bezel flips pages |
 
-> **Battery & offline progress:** Closing the app or letting the watch screen sleep pauses active decay and saves your timestamp. When you reopen PokeGatchi, `syncClock()` catches up age, energy recovery during sleep, and gentle offline decay (up to 2 weeks, floored so your Pokémon won't run away while the app is closed).
-
----
-
-## Steps & Notifications (Optional Wear OS Extras)
-
-Both features are **off by default** and can be toggled independently in **Settings** (swipe down from the main screen → tap **STEPS** or **ALERTS**). Turning a toggle on prompts for its Wear OS permission (`Physical activity` for Steps, `Notifications` for Alerts). Turning it off immediately stops tracking or cancels scheduled alerts.
-
-### Step Counter
-- **How it works:** Reads the watch's hardware step counter (`Sensor.TYPE_STEP_COUNTER`) whenever you open PokeGatchi and while the app is on screen, then unregisters when you leave — **no background sensor drain**. Steps walked while the app is closed are applied automatically the next time you open it (reboot-safe, and leftover partial steps carry over between opens).
-- **How steps affect your Pokémon:**
-  - **Eggs:** Every **100 steps** cracks the egg (**300 steps** hatches it; any leftover steps carry over to the hatched Pokémon).
-  - **Every 100 steps (awake):** Burns **−2 Weight**, adds **+2 Joy**, and grants **+2 minutes of bonus XP/age** (3,000 steps = +1 bonus level).
-  - **Every 500 steps (awake):** Grants **+1 Speed (`SPD`) training**, **+1 Bond** (respecting the daily cap), and counts toward your **daily care streak**.
-  - **While sleeping:** Steps are still added to your daily total without waking your Pokémon or draining Energy.
-  - **Where to see them:** Today's step count is displayed on **Stat Card → Page 4 (Progress)**.
-
-### Notifications (Alerts)
-- **How it works:** Instead of running a battery-draining background service, PokeGatchi calculates upcoming milestones from your Pokémon's saved state when you close or minimize the app and schedules lightweight local watch notifications via `AlarmManager` (`setAndAllowWhileIdle`). Pending alerts automatically survive a watch reboot and are cleared as soon as you reopen the app.
-- **What triggers a notification:**
-  - **Needs care:** When Hunger, Joy, Energy, or Hygiene is projected to drop to `30` or below while awake (minimum 15-minute cooldown after closing).
-  - **Fully rested:** When a sleeping Pokémon recovers Energy to `100` (minimum 10-minute delay).
-  - **Ready to evolve:** When your Pokémon reaches its required evolution level (including any delay from care slip-ups).
-  - **Ready for farewell:** When a final-form Pokémon reaches 3 days of age.
-  - **Egg ready to hatch:** When an unhatched egg reaches 3 minutes.
-- **Note:** Because alerts use battery-friendly Doze-safe alarms, delivery may shift by a few minutes when the watch is idle. Offline care rules remain forgiving (stats floor at 15 while closed so your Pokémon will not run away).
-
-### Watch Face Complications
-- **How to add them:** Long-press your regular watch face → **Customize** → tap any complication slot → choose under **PokeGatchi**:
-  - **PokeGatchi Sprite (`SMALL_IMAGE`):** Displays your active Pokémon's full-color pixel-art sprite (or egg) front and center inside any circle or icon slot, switching to a monochrome Pokéball in Always-On Display (Ambient) mode.
-  - **PokeGatchi Partner (`RANGED_VALUE`, `SHORT_TEXT`, `LONG_TEXT`, `SMALL_IMAGE`):** Shows your Pokémon's icon + level/status (`Lv.12`, `ZZZ`, `EVO!`, `EGG`, or `!20%` when hungry) with a stat/energy gauge on ranged slots, or a full status line with daily steps on wide `LONG_TEXT` slots.
-- **Tap action:** Tapping either complication opens PokeGatchi directly.
-- **How they stay updated:** Saves a lightweight snapshot and 64×64 sprite icon whenever you leave PokeGatchi (and triggers an immediate refresh), then projects offline stat changes every 15 minutes without waking the game engine or draining battery.
-
-### Solo Battles (Gen-1 Type Matchups)
-- **How to battle:** Swipe up to open the **Stat Card** → swipe to **Page 2 (Battle)** → tap **BATTLE!** (requires your Pokémon to be awake with at least 10 Energy).
-- **Moves & Strategy:** Uses your Pokémon's real trained `ATK`, `DEF`, `SPD`, and authentic **Gen-1 dual types** for all 151 species (15 types, `0×` / `0.5×` / `1×` / `2×` / `4×` effectiveness + `1.5×` STAB + Speed-based turn order & crits):
-  - **TACKLE:** Reliable Normal attack that builds **+1 Charge** (up to 3).
-  - **Type Move** (e.g., `FLAME`, `WAVE`, `SPARK`, `VINE`): Powerful primary-type signature attack with STAB and full type matchups (costs 1 Charge; you start with 2).
-  - **GUARD:** Halves incoming damage for the turn, restores **+10% HP**, and builds **+1 Charge**.
-  - **RUN:** Exit battle cleanly anytime (Watch Back button also exits).
-- **Boss Challengers & Rewards:** Every **5th win in a streak** spawns a tougher **BOSS** challenger (with boosted shiny odds). Winning grants **+10 XP** (`+25 XP` Boss), **+2 ATK** (`+3 ATK` Boss), **+1 DEF**, **+15 Joy**, **+2 Bond** (`+4` Boss), burns Weight, and tracks your total wins and best win streak. Losing resets your streak but still awards consolation `+4 XP` and `+1 DEF` — your Pokémon is never lost.
-
-### Watch ↔ Phone Sync (Wear Data Layer)
-- Install matching **`com.pokegatchi.app`** builds on both your Wear OS watch (`:app`) and Android phone (`:mobile`).
-- Both apps sync `/pokegatchi/save` automatically on pause/resume and in the background via `WearableListenerService`, or on demand from Phone **Settings → Sync Now**.
-- Merging preserves unlocked Pokédex/shiny flags (`OR`), lifetime records and step high-scores (`max()`), adopts whichever side has the newer active Pokémon state, and keeps device-local audio/step/notification preferences separate.
-
-### 2-Player Link Battles (Phone LAN Wi-Fi & Bluetooth)
-- Open **Battle** on two phones and choose **LAN Wi-Fi** (same local network via `NsdManager` + TCP, with manual IP fallback) or **Bluetooth** (paired devices via RFCOMM).
-- One player taps **Host** and the other taps **Scan & Join**. Turns resolve authoritatively on the host using real stats, charges, and Gen-1 dual-type matchups, then record wins/losses and XP directly to your save and sync back to your watch.
+- **Watch ↔ Phone Sync (`/pokegatchi/save`):** Automatically merges saves via Wear Data Layer (Pokédex bitmasks OR-merged, records `max()`-merged, weather synced by timestamp, live partner taken from most recently mutated device).
+- **Watch Face Complications:** Supports **PokeGatchi Sprite** (`SMALL_IMAGE` with Pokéball AOD) and **PokeGatchi Partner** (`RANGED_VALUE`, `SHORT_TEXT`, `LONG_TEXT`).
+- **Notifications (Alerts):** Offline battery-safe `AlarmManager` alerts for Care needed, Energy 100%, Ready to evolve, 3-day Farewell ready, and Egg hatching.
 
 ---
 
-## Build from Source
+## Build from Source & Credits
 
 Requires JDK 17 and Android SDK (`platforms;android-35`, `ndk;27.1.12297006`, `cmake;3.22.1`):
 
 ```bash
 ./gradlew :app:assembleDebug :mobile:assembleDebug
-# Watch APK: app/build/outputs/apk/debug/app-debug.apk
-# Phone APK: mobile/build/outputs/apk/debug/mobile-debug.apk
+make -C tests_host clean all   # host C++ unit & Wear shim tests
 ```
 
-Host shim tests (runs on Linux/macOS with `g++`):
-
-```bash
-make -C tests_host
-```
-
----
-
-## Credits & License
-
-- **Original project:** [socquique/TamaPoke](https://github.com/socquique/TamaPoke)
+- **Original project:** [socquique/TamaPoke](https://github.com/socquique/TamaPoke) (with mechanics inspired by `DylanPDao/TamaPoke`, `ShadowEnemyx`, `Dctemy/TamaPoke-Plus`, `LivesAtHome`, `Spocky2024`, and `Mu-Muu`)
 - **Sprites:** [PMDCollab/SpriteCollab](https://github.com/PMDCollab/SpriteCollab) (CC BY-NC 4.0)
-- **Stats & localized names:** [PokéAPI](https://pokeapi.co)
+- **Stats & localized names:** [PokéAPI](https://pokeapi.co) · **Weather:** [Open-Meteo](https://open-meteo.com)
 - **Font table:** Classic 5×7 CP437 font from [moononournation/Arduino_GFX](https://github.com/moononournation/Arduino_GFX)
 
 Source code is licensed under **[CC BY-NC-SA 4.0](LICENSE)** (personal, non-commercial use only; forks must keep the same license). Pokémon names and sprites are © Nintendo / Game Freak / The Pokémon Company. This is an unofficial non-commercial fan project.
