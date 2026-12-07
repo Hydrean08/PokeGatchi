@@ -100,6 +100,10 @@ void Pet::syncClock(uint32_t nowEpoch) {
 void Pet::update(uint32_t nowMs) {
   // fin de ceremonia: la criatura se va y queda un huevo nuevo
   if (ceremony != CER_NONE && !timeLeft(ceremonyUntil)) {
+    if (ceremony == CER_FAREWELL) {
+      farewellCount++;
+      archiveCurrentToBox();
+    }
     newEgg();
     return;
   }
@@ -419,6 +423,134 @@ void Pet::startFarewell() {
   heartUntil = ceremonyUntil;  // corazones durante toda la despedida
   sfxPlay(SFX_BYE);
   save();
+}
+
+bool Pet::archiveCurrentToBox() {
+  if (isEgg() || speciesId < 1 || speciesId > DEX_COUNT) return false;
+  BoxMon m;
+  m.speciesId = speciesId;
+  m.ageMinutes = ageMinutes;
+  m.geneAtk = geneAtk;
+  m.geneDef = geneDef;
+  m.geneSpe = geneSpe;
+  m.trAtk = trAtk;
+  m.trDef = trDef;
+  m.trSpe = trSpe;
+  m.bond = bond;
+  m.shiny = shiny ? 1 : 0;
+  m.medals = medals;
+  std::memcpy(m.nick, nick, sizeof(m.nick));
+  return addMonToBox(m);
+}
+
+bool Pet::addMonToBox(const BoxMon &mon) {
+  if (boxUsed >= BOX_CAPACITY || mon.speciesId < 1 || mon.speciesId > DEX_COUNT) return false;
+  box[boxUsed++] = mon;
+  save();
+  return true;
+}
+
+bool Pet::removeBoxSlot(uint8_t idx) {
+  if (idx >= boxUsed) return false;
+  for (uint8_t i = idx; i + 1 < boxUsed; i++) box[i] = box[i + 1];
+  box[boxUsed - 1] = BoxMon{};
+  boxUsed--;
+  save();
+  return true;
+}
+
+bool Pet::swapWithBox(uint8_t idx) {
+  if (idx >= boxUsed || isEgg() || ceremony != CER_NONE || starterPick) return false;
+  BoxMon incoming = box[idx];
+  if (incoming.speciesId < 1 || incoming.speciesId > DEX_COUNT) return false;
+  BoxMon outgoing;
+  outgoing.speciesId = speciesId;
+  outgoing.ageMinutes = ageMinutes;
+  outgoing.geneAtk = geneAtk;
+  outgoing.geneDef = geneDef;
+  outgoing.geneSpe = geneSpe;
+  outgoing.trAtk = trAtk;
+  outgoing.trDef = trDef;
+  outgoing.trSpe = trSpe;
+  outgoing.bond = bond;
+  outgoing.shiny = shiny ? 1 : 0;
+  outgoing.medals = medals;
+  std::memcpy(outgoing.nick, nick, sizeof(outgoing.nick));
+  box[idx] = outgoing;
+
+  speciesId = incoming.speciesId;
+  prevSpeciesId = -1;
+  ageMinutes = incoming.ageMinutes;
+  geneAtk = incoming.geneAtk ? incoming.geneAtk : 100;
+  geneDef = incoming.geneDef ? incoming.geneDef : 100;
+  geneSpe = incoming.geneSpe ? incoming.geneSpe : 100;
+  trAtk = incoming.trAtk;
+  trDef = incoming.trDef;
+  trSpe = incoming.trSpe;
+  bond = incoming.bond;
+  shiny = incoming.shiny != 0;
+  medals = incoming.medals;
+  std::memcpy(nick, incoming.nick, sizeof(nick));
+  nick[sizeof(nick) - 1] = 0;
+  fullness = 80;
+  joy = 85;
+  energy = 80;
+  hygiene = 100;
+  poops = 0;
+  sleeping = false;
+  careMistakes = 0;
+  mistakeCooldown = 0;
+  neglectTicks = 0;
+  evoDeclinedLv = 0;
+  farDeclinedAge = 0;
+  registerSpecies(speciesId);
+  checkMedals();
+  sfxPlay(SFX_EVOLVE);
+  save();
+  return true;
+}
+
+bool Pet::applyTrade(int slot, const BoxMon &incoming) {
+  if (incoming.speciesId < 1 || incoming.speciesId > DEX_COUNT) return false;
+  if (slot < 0) {
+    if (isEgg() || ceremony != CER_NONE || starterPick) return false;
+    speciesId = incoming.speciesId;
+    prevSpeciesId = -1;
+    ageMinutes = incoming.ageMinutes;
+    geneAtk = incoming.geneAtk ? incoming.geneAtk : 100;
+    geneDef = incoming.geneDef ? incoming.geneDef : 100;
+    geneSpe = incoming.geneSpe ? incoming.geneSpe : 100;
+    trAtk = incoming.trAtk;
+    trDef = incoming.trDef;
+    trSpe = incoming.trSpe;
+    bond = incoming.bond;
+    shiny = incoming.shiny != 0;
+    medals = incoming.medals;
+    std::memcpy(nick, incoming.nick, sizeof(nick));
+    nick[sizeof(nick) - 1] = 0;
+    fullness = 80;
+    joy = 90;
+    energy = 80;
+    hygiene = 100;
+    poops = 0;
+    sleeping = false;
+    careMistakes = 0;
+    evoDeclinedLv = 0;
+    farDeclinedAge = 0;
+    registerSpecies(speciesId);
+    checkMedals();
+  } else {
+    if (slot >= static_cast<int>(boxUsed)) return false;
+    box[slot] = incoming;
+    box[slot].nick[sizeof(box[slot].nick) - 1] = 0;
+    bool prevShiny = shiny;
+    shiny = incoming.shiny != 0;
+    registerSpecies(incoming.speciesId);
+    shiny = prevShiny;
+  }
+  sfxPlay(SFX_MEDAL);
+  save();
+  return true;
 }
 
 void Pet::startRunaway() {
@@ -794,6 +926,9 @@ void Pet::save() {
   prefs.putUInt("stpday", lastStepDay);
   prefs.putUChar("stpgm", stepGoalMask);
   prefs.putBytes("favd", favDex, sizeof(favDex));
+  prefs.putUShort("farcnt", farewellCount);
+  prefs.putUChar("boxcnt", boxUsed);
+  if (boxUsed > 0) prefs.putBytes("boxbin", box, static_cast<size_t>(boxUsed) * sizeof(BoxMon));
   prefs.putUShort("stpr", stepRemainder);
   prefs.putUShort("stps", speedStepRemainder);
   prefs.putString("nick", nick);
@@ -857,6 +992,16 @@ void Pet::load() {
   lastStepDay = prefs.getUInt("stpday", 0);
   stepGoalMask = prefs.getUChar("stpgm", 0);
   prefs.getBytes("favd", favDex, sizeof(favDex));
+  farewellCount = prefs.getUShort("farcnt", 0);
+  boxUsed = prefs.getUChar("boxcnt", 0);
+  if (boxUsed > BOX_CAPACITY) boxUsed = BOX_CAPACITY;
+  std::memset(box, 0, sizeof(box));
+  if (boxUsed > 0) {
+    size_t got = prefs.getBytes("boxbin", box, static_cast<size_t>(boxUsed) * sizeof(BoxMon));
+    if (got < static_cast<size_t>(boxUsed) * sizeof(BoxMon)) {
+      boxUsed = static_cast<uint8_t>(got / sizeof(BoxMon));
+    }
+  }
   stepRemainder = prefs.getUShort("stpr", 0);
   speedStepRemainder = prefs.getUShort("stps", 0);
   prefs.getString("nick", nick, sizeof(nick));

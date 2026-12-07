@@ -66,6 +66,7 @@ fun PokedexScreen(pet: PetSnapshot, onRefresh: () -> Unit = {}) {
     var filter by remember { mutableIntStateOf(0) } // 0=All, 1=Caught, 2=Missing, 3=Shiny, 4=Favs
     var query by remember { mutableStateOf("") }
     var selectedDex by remember { mutableStateOf<Int?>(null) }
+    var showBox by remember { mutableStateOf(false) }
 
     val filtered = remember(entries, filter, query) {
         val q = query.trim().lowercase()
@@ -86,7 +87,14 @@ fun PokedexScreen(pet: PetSnapshot, onRefresh: () -> Unit = {}) {
     Column(modifier = Modifier.fillMaxSize().background(TamaColors.CreamBg).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Pokédex", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
-            Text("Caught ${pet.registeredCount}/151  •  Shiny $shinyCount", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TamaColors.EmeraldOk)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Caught ${pet.registeredCount}/151 • ★$shinyCount", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TamaColors.EmeraldOk)
+                OutlinedButton(
+                    onClick = { showBox = true },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier.height(32.dp),
+                ) { Text("Box (${pet.boxCount})", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+            }
         }
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
@@ -110,6 +118,7 @@ fun PokedexScreen(pet: PetSnapshot, onRefresh: () -> Unit = {}) {
             }
         }
     }
+    if (showBox) BoxSheet(pet = pet, onDismiss = { showBox = false }, onRefresh = onRefresh)
     selectedDex?.let { dex ->
         DexDetailSheet(dex = dex, favDex = pet.favDex, onToggleFavorite = {
             TamaPokeEngine.toggleFavorite(dex)

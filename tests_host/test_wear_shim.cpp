@@ -2,7 +2,10 @@
 #include "prefs_sync_merge.h"
 #include "Arduino.h"
 #include "Preferences.h"
+#include "pet.h"
 #include "types_gen1.h"
+
+extern Pet pet;
 
 #include <cassert>
 #include <cstdio>
@@ -177,6 +180,25 @@ int main() {
   assert(wearCoreBackPressed() == true);
   assert(wearCoreBackPressed() == false);
 
+  // Test Box archive, swap, and remove on live pet
+  assert(pet.speciesId == 4);
+  BoxMon stored{};
+  stored.speciesId = 25;
+  stored.ageMinutes = 300;
+  stored.bond = 20;
+  stored.shiny = 1;
+  std::strcpy(stored.nick, "Spark");
+  assert(pet.addMonToBox(stored));
+  assert(pet.boxUsed == 1);
+  assert(pet.swapWithBox(0));
+  assert(pet.speciesId == 25);
+  assert(pet.shiny == true);
+  assert(pet.box[0].speciesId == 4);
+  assert(pet.swapWithBox(0));  // swap back to Charmander before downstream assertions
+  assert(pet.speciesId == 4);
+  assert(pet.removeBoxSlot(0));
+  assert(pet.boxUsed == 0);
+
   // Verify Preferences persisted Charmander speciesId=4 and Wear toggles to disk
   wearPrefsResetMemory();
   wearPrefsSetDir(tmpDir);
@@ -218,6 +240,14 @@ int main() {
     rp.putUShort("bwin", 7);
     rp.putUShort("ghi", 42);
     rp.putUShort("mhi", 100);
+    rp.putUShort("farcnt", 2);
+    rp.putUChar("boxcnt", 1);
+    BoxMon rb{};
+    rb.speciesId = 133;
+    rb.ageMinutes = 600;
+    rb.bond = 12;
+    std::strcpy(rb.nick, "Fluffy");
+    rp.putBytes("boxbin", &rb, sizeof(BoxMon));
     rp.putUChar("stpgm", 0x03);
     int16_t rFav[3] = { 25, 133, 0 };
     rp.putBytes("favd", rFav, sizeof(rFav));
@@ -246,6 +276,11 @@ int main() {
     assert(mp.getUShort("bwin", 0) == 7);
     assert(mp.getUShort("ghi", 0) == 42);
     assert(mp.getUShort("mhi", 0) == 100);
+    assert(mp.getUShort("farcnt", 0) == 2);
+    assert(mp.getUChar("boxcnt", 0) == 1);
+    BoxMon mb{};
+    assert(mp.getBytes("boxbin", &mb, sizeof(BoxMon)) == sizeof(BoxMon));
+    assert(mb.speciesId == 133 && std::strcmp(mb.nick, "Fluffy") == 0);
     assert(mp.getUChar("stpgm", 0) == 0x07);
     int16_t mFav[3] = {};
     assert(mp.getBytes("favd", mFav, sizeof(mFav)) == sizeof(mFav));

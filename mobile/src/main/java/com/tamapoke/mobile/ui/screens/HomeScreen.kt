@@ -34,6 +34,7 @@ fun HomeScreen(pet: PetSnapshot, onRefresh: () -> Unit) {
     var showRelease by remember { mutableStateOf(false) }
     var showEvolve by remember { mutableStateOf(false) }
     var showFarewell by remember { mutableStateOf(false) }
+    var showBox by remember { mutableStateOf(false) }
     var bathStartMs by remember { mutableLongStateOf(0L) }
 
     Column(
@@ -78,8 +79,13 @@ fun HomeScreen(pet: PetSnapshot, onRefresh: () -> Unit) {
             onSleep = { TamaPokeEngine.toggleSleep(); onRefresh() },
             onClean = { bathStartMs = System.currentTimeMillis(); TamaPokeEngine.clean(); onRefresh() },
         )
-        if (!pet.isEgg) CompanionDetailsCard(pet = pet, onRelease = { showRelease = true })
+        if (!pet.isEgg) CompanionDetailsCard(
+            pet = pet,
+            onOpenBox = { showBox = true },
+            onRelease = { showRelease = true },
+        )
     }
+    if (showBox) BoxSheet(pet = pet, onDismiss = { showBox = false }, onRefresh = onRefresh)
     HomeDialogs(
         pet = pet, showFeed = showFeed, showPlay = showPlay, showRename = showRename,
         showRelease = showRelease, showEvolve = showEvolve, showFarewell = showFarewell,
@@ -204,7 +210,7 @@ private fun DockButton(label: String, icon: ImageVector, color: Color, enabled: 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CompanionDetailsCard(pet: PetSnapshot, onRelease: () -> Unit) {
+private fun CompanionDetailsCard(pet: PetSnapshot, onOpenBox: () -> Unit, onRelease: () -> Unit) {
     val detail = remember(pet.speciesId) { TamaPokeEngine.readDexDetail(pet.speciesId) }
     Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -277,8 +283,13 @@ private fun CompanionDetailsCard(pet: PetSnapshot, onRelease: () -> Unit) {
                     )
                 }
             }
-            OutlinedButton(onClick = onRelease, modifier = Modifier.fillMaxWidth()) {
-                Text("Release Partner", color = TamaColors.CrimsonBad)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onOpenBox, modifier = Modifier.weight(1f)) {
+                    Text("Pokémon Box (${pet.boxCount}/36)", color = TamaColors.CobaltBlue)
+                }
+                OutlinedButton(onClick = onRelease, modifier = Modifier.weight(1f)) {
+                    Text("Release", color = TamaColors.CrimsonBad)
+                }
             }
         }
     }

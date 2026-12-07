@@ -57,6 +57,8 @@ uint64_t petFingerprint() {
   mix(static_cast<uint64_t>(pet.ceremony));
   mix(static_cast<uint64_t>(pet.memHi));
   mix(static_cast<uint64_t>(pet.stepGoalMask));
+  mix(static_cast<uint64_t>(pet.boxUsed));
+  mix(static_cast<uint64_t>(pet.farewellCount));
   for (int i = 0; i < MAX_FAV_DEX; i++) mix(static_cast<uint64_t>(pet.favDex[i]));
   for (int i = 0; i < 12 && pet.nick[i]; i++) mix(static_cast<uint8_t>(pet.nick[i]));
   return h;
@@ -130,6 +132,7 @@ bool wearCoreBackPressed() {
   else if (galleryDetail) { galleryDetail = 0; galleryPmd.unload(); galleryDirty = true; }
   else if (galleryOpen) { galleryOpen = false; galleryPmd.unload(); }
   else if (cardOpen) cardOpen = false;
+  else if (boxOpen) boxOpen = false;
   else if (memOpen) memOpen = false;
   else if (gameOpen) gameOpen = false;
   else if (sackOpen) sackOpen = false;

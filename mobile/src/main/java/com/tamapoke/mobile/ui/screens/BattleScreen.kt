@@ -40,6 +40,7 @@ import com.tamapoke.mobile.engine.PokeTypeUi
 import com.tamapoke.mobile.engine.TamaPokeEngine
 import com.tamapoke.mobile.multiplayer.LinkBattleUiState
 import com.tamapoke.mobile.multiplayer.LinkMode
+import com.tamapoke.mobile.multiplayer.LinkTradeUiState
 import com.tamapoke.mobile.ui.components.PixelSprite
 import com.tamapoke.mobile.ui.components.StatMeter
 import com.tamapoke.mobile.ui.components.TypePairRow
@@ -179,23 +180,33 @@ fun BattleScreen(
     pet: PetSnapshot,
     battle: BattleSnapshot,
     linkState: LinkBattleUiState,
+    tradeState: LinkTradeUiState,
     playerSprite: Bitmap?,
     foeSprite: Bitmap?,
     onOpenLink: (LinkMode) -> Unit,
+    onOpenTrade: (LinkMode) -> Unit,
+    onTradeSelectSlot: (Int) -> Unit,
+    onTradeToggleAccept: () -> Unit,
+    onTradeQuit: () -> Unit,
     onLinkAction: (Int) -> Unit,
     onLinkQuit: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     when {
+        tradeState.isActive -> LinkTradeArena(tradeState, onTradeSelectSlot, onTradeToggleAccept, onTradeQuit)
         linkState.isActive -> LinkBattleArena(linkState, playerSprite, onLinkAction, onLinkQuit)
         battle.isOpen -> BattleArena(pet, battle, playerSprite, foeSprite, onRefresh)
-        else -> BattleLobby(pet, playerSprite, onOpenLink, onRefresh)
+        else -> BattleLobby(pet, playerSprite, onOpenLink, onOpenTrade, onRefresh)
     }
 }
 
 @Composable
 private fun BattleLobby(
-    pet: PetSnapshot, playerSprite: Bitmap?, onOpenLink: (LinkMode) -> Unit, onRefresh: () -> Unit
+    pet: PetSnapshot,
+    playerSprite: Bitmap?,
+    onOpenLink: (LinkMode) -> Unit,
+    onOpenTrade: (LinkMode) -> Unit,
+    onRefresh: () -> Unit,
 ) {
     val detail = remember(pet.speciesId) { TamaPokeEngine.readDexDetail(pet.speciesId) }
     val bossIn = 5 - (pet.battleStreak % 5)
@@ -257,6 +268,27 @@ private fun BattleLobby(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = TamaColors.AmberWarn),
                     ) { Text("Bluetooth", fontWeight = FontWeight.Bold, color = TamaColors.InkDark) }
+                }
+            }
+        }
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val canTrade = (!pet.isEgg) || pet.boxCount > 0
+                Text("2-Player Link Trade", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TamaColors.InkDark)
+                Text("Trade your Active Pokémon or any Pokémon in your Box with a nearby friend.", fontSize = 13.sp, color = TamaColors.InkMuted)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { onOpenTrade(LinkMode.LAN) },
+                        enabled = canTrade,
+                        modifier = Modifier.weight(1f).height(46.dp),
+                        shape = RoundedCornerShape(12.dp),
+                    ) { Text("Trade Wi-Fi", fontWeight = FontWeight.Bold, color = TamaColors.CobaltBlue) }
+                    OutlinedButton(
+                        onClick = { onOpenTrade(LinkMode.BLUETOOTH) },
+                        enabled = canTrade,
+                        modifier = Modifier.weight(1f).height(46.dp),
+                        shape = RoundedCornerShape(12.dp),
+                    ) { Text("Trade BT", fontWeight = FontWeight.Bold, color = TamaColors.CobaltBlue) }
                 }
             }
         }

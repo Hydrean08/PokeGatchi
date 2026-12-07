@@ -104,6 +104,38 @@ JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_native
 JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeToggleFavorite(JNIEnv *, jobject, jint dex) {
   return mobileToggleFavorite(static_cast<int16_t>(dex)) ? JNI_TRUE : JNI_FALSE;
 }
+JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeSwapWithBox(JNIEnv *, jobject, jint idx) {
+  return mobileSwapWithBox(idx) ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeRemoveBoxSlot(JNIEnv *, jobject, jint idx) {
+  return mobileRemoveBoxSlot(idx) ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeApplyTrade(
+    JNIEnv *env, jobject, jint slot, jint speciesId, jint ageMin, jboolean shiny,
+    jint gAtk, jint gDef, jint gSpe, jint tAtk, jint tDef, jint tSpe,
+    jint bond, jint medals, jstring nick) {
+  const char *s = nick ? env->GetStringUTFChars(nick, nullptr) : "";
+  bool ok = mobileApplyTrade(
+      slot, static_cast<int16_t>(speciesId), static_cast<uint32_t>(ageMin < 0 ? 0 : ageMin),
+      shiny == JNI_TRUE, static_cast<uint8_t>(gAtk), static_cast<uint8_t>(gDef), static_cast<uint8_t>(gSpe),
+      static_cast<uint8_t>(tAtk), static_cast<uint8_t>(tDef), static_cast<uint8_t>(tSpe),
+      static_cast<uint8_t>(bond), static_cast<uint16_t>(medals), s);
+  if (nick) env->ReleaseStringUTFChars(nick, s);
+  return ok ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jint JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetBoxCount(JNIEnv *, jobject) {
+  return static_cast<jint>(mobileGetBoxCount());
+}
+JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetBoxSlot(JNIEnv *env, jobject, jint slot) {
+  int32_t buf[11];
+  if (!mobileFillBoxSlot(slot, buf)) return nullptr;
+  jintArray arr = env->NewIntArray(11);
+  if (arr) env->SetIntArrayRegion(arr, 0, 11, buf);
+  return arr;
+}
+JNIEXPORT jstring JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetBoxNick(JNIEnv *env, jobject, jint slot) {
+  return toJstring(env, mobileGetBoxNick(slot), false);
+}
 JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeCaress(JNIEnv *, jobject) { mobileCaress(); }
 JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeEvolve(JNIEnv *, jobject) { mobileEvolve(); }
 JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeDeclineEvolve(JNIEnv *, jobject) { mobileDeclineEvolve(); }
@@ -164,10 +196,10 @@ JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativ
 }
 
 JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetPetState(JNIEnv *env, jobject) {
-  int32_t buf[49];
+  int32_t buf[51];
   mobileFillPetState(buf);
-  jintArray arr = env->NewIntArray(49);
-  if (arr) env->SetIntArrayRegion(arr, 0, 49, buf);
+  jintArray arr = env->NewIntArray(51);
+  if (arr) env->SetIntArrayRegion(arr, 0, 51, buf);
   return arr;
 }
 

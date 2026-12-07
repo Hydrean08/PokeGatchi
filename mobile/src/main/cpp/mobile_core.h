@@ -21,6 +21,16 @@ void mobileToggleSleep();
 void mobileClean();
 bool mobileSweepPoop();
 bool mobileToggleFavorite(int16_t dex);
+bool mobileSwapWithBox(int idx);
+bool mobileRemoveBoxSlot(int idx);
+bool mobileApplyTrade(
+    int slot, int16_t speciesId, uint32_t ageMin, bool shiny,
+    uint8_t gAtk, uint8_t gDef, uint8_t gSpe,
+    uint8_t tAtk, uint8_t tDef, uint8_t tSpe,
+    uint8_t bond, uint16_t medals, const char *nick);
+int mobileGetBoxCount();
+bool mobileFillBoxSlot(int slot, int32_t out[11]);
+const char *mobileGetBoxNick(int slot);
 void mobileCaress();
 void mobileRename(const char *nick);
 void mobileEvolve();
@@ -48,7 +58,7 @@ bool mobileMergeRemoteSave(const uint8_t *data, size_t len, bool remoteIsNewer);
 uint64_t mobileGetMutatedMs();
 void mobileReloadFromDisk();
 
-void mobileFillPetState(int32_t out[49]);
+void mobileFillPetState(int32_t out[51]);
 void mobileFillBattleState(int32_t out[23]);
 void mobileFillDexSummary(int32_t out[151]);
 void mobileFillDexDetail(int16_t dex, int32_t out[12]);

@@ -216,6 +216,101 @@ bool mobileToggleFavorite(int16_t dex) {
   return added;
 }
 
+bool mobileSwapWithBox(int idx) {
+  if (!gInit || idx < 0) return false;
+  bool ok = gPet.swapWithBox(static_cast<uint8_t>(idx));
+  if (ok) {
+    markLocalMutation();
+    ensureActiveMon();
+    wearPrefsFlush();
+  }
+  return ok;
+}
+
+bool mobileRemoveBoxSlot(int idx) {
+  if (!gInit || idx < 0) return false;
+  bool ok = gPet.removeBoxSlot(static_cast<uint8_t>(idx));
+  if (ok) {
+    markLocalMutation();
+    sfxPlay(SFX_TAP);
+    wearPrefsFlush();
+  }
+  return ok;
+}
+
+bool mobileApplyTrade(
+    int slot, int16_t speciesId, uint32_t ageMin, bool shiny,
+    uint8_t gAtk, uint8_t gDef, uint8_t gSpe,
+    uint8_t tAtk, uint8_t tDef, uint8_t tSpe,
+    uint8_t bond, uint16_t medals, const char *nick) {
+  if (!gInit) return false;
+  BoxMon m;
+  m.speciesId = speciesId;
+  m.ageMinutes = ageMin;
+  m.geneAtk = gAtk;
+  m.geneDef = gDef;
+  m.geneSpe = gSpe;
+  m.trAtk = tAtk;
+  m.trDef = tDef;
+  m.trSpe = tSpe;
+  m.bond = bond;
+  m.shiny = shiny ? 1 : 0;
+  m.medals = medals;
+  std::memset(m.nick, 0, sizeof(m.nick));
+  if (nick) std::strncpy(m.nick, nick, sizeof(m.nick) - 1);
+  bool ok = gPet.applyTrade(slot, m);
+  if (ok) {
+    markLocalMutation();
+    ensureActiveMon();
+    wearPrefsFlush();
+  }
+  return ok;
+}
+
+int mobileGetBoxCount() {
+  return gInit ? static_cast<int>(gPet.boxUsed) : 0;
+}
+
+bool mobileFillBoxSlot(int slot, int32_t out[11]) {
+  if (!gInit || !out) return false;
+  if (slot < 0) {
+    if (gPet.isEgg() || gPet.speciesId < 1 || gPet.speciesId > DEX_COUNT) return false;
+    out[0] = gPet.speciesId;
+    out[1] = static_cast<int32_t>(gPet.ageMinutes);
+    out[2] = gPet.geneAtk;
+    out[3] = gPet.geneDef;
+    out[4] = gPet.geneSpe;
+    out[5] = gPet.trAtk;
+    out[6] = gPet.trDef;
+    out[7] = gPet.trSpe;
+    out[8] = gPet.bond;
+    out[9] = gPet.shiny ? 1 : 0;
+    out[10] = gPet.medals;
+    return true;
+  }
+  if (slot >= static_cast<int>(gPet.boxUsed)) return false;
+  const BoxMon &m = gPet.box[slot];
+  out[0] = m.speciesId;
+  out[1] = static_cast<int32_t>(m.ageMinutes);
+  out[2] = m.geneAtk;
+  out[3] = m.geneDef;
+  out[4] = m.geneSpe;
+  out[5] = m.trAtk;
+  out[6] = m.trDef;
+  out[7] = m.trSpe;
+  out[8] = m.bond;
+  out[9] = m.shiny ? 1 : 0;
+  out[10] = m.medals;
+  return true;
+}
+
+const char *mobileGetBoxNick(int slot) {
+  if (!gInit) return "";
+  if (slot < 0) return gPet.nick;
+  if (slot >= static_cast<int>(gPet.boxUsed)) return "";
+  return gPet.box[slot].nick;
+}
+
 void mobileCaress() {
   gPet.caress();
   markLocalMutation();
@@ -365,9 +460,9 @@ void mobileCloseBattle() {
   gFoePmd.unload();
 }
 
-void mobileFillPetState(int32_t out[49]) {
+void mobileFillPetState(int32_t out[51]) {
   if (!out) return;
-  std::memset(out, 0, 49 * sizeof(int32_t));
+  std::memset(out, 0, 51 * sizeof(int32_t));
   if (!gInit) return;
 
   out[0] = gPet.speciesId;
@@ -421,6 +516,8 @@ void mobileFillPetState(int32_t out[49]) {
   out[46] = gPet.favDex[0];
   out[47] = gPet.favDex[1];
   out[48] = gPet.favDex[2];
+  out[49] = gPet.boxUsed;
+  out[50] = gPet.farewellCount;
 }
 
 void mobileFillBattleState(int32_t out[23]) {

@@ -47,6 +47,8 @@ import com.tamapoke.mobile.multiplayer.LanBattleTransport
 import com.tamapoke.mobile.multiplayer.LinkBattleController
 import com.tamapoke.mobile.multiplayer.LinkBattleUiState
 import com.tamapoke.mobile.multiplayer.LinkMode
+import com.tamapoke.mobile.multiplayer.LinkTradeController
+import com.tamapoke.mobile.multiplayer.LinkTradeUiState
 import com.tamapoke.mobile.multiplayer.PeerDevice
 import com.tamapoke.mobile.platform.AppUpdateState
 import com.tamapoke.mobile.platform.AppUpdater
@@ -60,6 +62,7 @@ import com.tamapoke.mobile.platform.WidgetStateStore
 import com.tamapoke.mobile.ui.screens.BattleScreen
 import com.tamapoke.mobile.ui.screens.HomeScreen
 import com.tamapoke.mobile.ui.screens.LinkLobbySheet
+import com.tamapoke.mobile.ui.screens.LinkTradeLobbySheet
 import com.tamapoke.mobile.ui.screens.PokedexScreen
 import com.tamapoke.mobile.ui.screens.SettingsScreen
 import com.tamapoke.mobile.ui.screens.StarterScreen
@@ -70,10 +73,14 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     private lateinit var stepTracker: StepTracker
     private lateinit var linkController: LinkBattleController
+    private lateinit var linkTradeController: LinkTradeController
     private var petState by mutableStateOf(PetSnapshot())
     private var battleState by mutableStateOf(BattleSnapshot())
     private var linkState by mutableStateOf(LinkBattleUiState())
+    private var tradeState by mutableStateOf(LinkTradeUiState())
     private var activeLinkSheet by mutableStateOf(LinkMode.NONE)
+    private var activeTradeSheet by mutableStateOf(LinkMode.NONE)
+    private var pendingBtIsTrade = false
     private var watchStatus by mutableStateOf("Checking Watch connection…")
     private var syncMessage by mutableStateOf("")
     private var updateState by mutableStateOf(AppUpdateState())
@@ -143,7 +150,7 @@ class MainActivity : ComponentActivity() {
     private val btPermLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         val ok = grants.values.all { it }
         if (ok) {
-            openBluetoothLobby()
+            if (pendingBtIsTrade) openTradeBluetoothLobby() else openBluetoothLobby()
         } else {
             Toast.makeText(this, "Bluetooth permissions denied", Toast.LENGTH_SHORT).show()
         }
@@ -178,6 +185,13 @@ class MainActivity : ComponentActivity() {
         linkController = LinkBattleController(
             onState = { st -> linkState = st },
             onMatchRecorded = {
+                refreshSnapshot()
+                PhoneWearSyncClient.pushSave(this)
+            },
+        )
+        linkTradeController = LinkTradeController(
+            onState = { st -> tradeState = st },
+            onTradeCommitted = {
                 refreshSnapshot()
                 PhoneWearSyncClient.pushSave(this)
             },
@@ -261,9 +275,14 @@ class MainActivity : ComponentActivity() {
                         pet = petState,
                         battle = battleState,
                         linkState = linkState,
+                        tradeState = tradeState,
                         playerSprite = activeSprite,
                         foeSprite = foeSprite,
                         onOpenLink = ::openLinkSheet,
+                        onOpenTrade = ::openTradeSheet,
+                        onTradeSelectSlot = { linkTradeController.selectSlot(it) },
+                        onTradeToggleAccept = { linkTradeController.toggleAccept() },
+                        onTradeQuit = { linkTradeController.quit(); activeTradeSheet = LinkMode.NONE },
                         onLinkAction = { linkController.chooseAction(it) },
                         onLinkQuit = { linkController.quit(); activeLinkSheet = LinkMode.NONE },
                         onRefresh = { refreshSnapshot() },
@@ -307,6 +326,20 @@ class MainActivity : ComponentActivity() {
                     joinLinkPeer(LinkMode.LAN, PeerDevice("$ip:$port", ip, "$ip:$port", ip, port))
                 },
                 onDismiss = { activeLinkSheet = LinkMode.NONE; linkController.quit() },
+            )
+        }
+        if (activeTradeSheet != LinkMode.NONE && !tradeState.isActive) {
+            LinkTradeLobbySheet(
+                mode = activeTradeSheet,
+                state = tradeState,
+                onHost = { val m = activeTradeSheet; activeTradeSheet = LinkMode.NONE; linkTradeController.host(newTransportFor(m), m) },
+                onScan = { linkTradeController.startDiscovery(newTransportFor(activeTradeSheet), activeTradeSheet) },
+                onJoinPeer = { peer -> val m = activeTradeSheet; activeTradeSheet = LinkMode.NONE; linkTradeController.join(newTransportFor(m), m, peer) },
+                onJoinManual = { ip, port ->
+                    activeTradeSheet = LinkMode.NONE
+                    linkTradeController.join(newTransportFor(LinkMode.LAN), LinkMode.LAN, PeerDevice("$ip:$port", ip, "$ip:$port", ip, port))
+                },
+                onDismiss = { activeTradeSheet = LinkMode.NONE; linkTradeController.quit() },
             )
         }
         if (showInstallPermDialog) {
@@ -377,6 +410,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         linkController.quit()
+        linkTradeController.quit()
         TamaPokeEngine.releaseAudio()
         super.onDestroy()
     }
@@ -476,6 +510,7 @@ class MainActivity : ComponentActivity() {
     private fun openLinkSheet(mode: LinkMode) {
         if (mode == LinkMode.BLUETOOTH && !hasBtPermissions()) {
             if (Build.VERSION.SDK_INT >= 31) {
+                pendingBtIsTrade = false
                 btPermLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
                 return
             }
@@ -485,6 +520,26 @@ class MainActivity : ComponentActivity() {
             activeLinkSheet = LinkMode.LAN
             startLinkScan(LinkMode.LAN)
         }
+    }
+
+    private fun openTradeSheet(mode: LinkMode) {
+        if (mode == LinkMode.BLUETOOTH && !hasBtPermissions()) {
+            if (Build.VERSION.SDK_INT >= 31) {
+                pendingBtIsTrade = true
+                btPermLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
+                return
+            }
+        }
+        if (mode == LinkMode.BLUETOOTH) openTradeBluetoothLobby()
+        else {
+            activeTradeSheet = LinkMode.LAN
+            linkTradeController.startDiscovery(newTransportFor(LinkMode.LAN), LinkMode.LAN)
+        }
+    }
+
+    private fun openTradeBluetoothLobby() {
+        activeTradeSheet = LinkMode.BLUETOOTH
+        linkTradeController.startDiscovery(newTransportFor(LinkMode.BLUETOOTH), LinkMode.BLUETOOTH)
     }
 
     private fun openBluetoothLobby() {

@@ -73,6 +73,8 @@ void keyboardTap(int16_t x, int16_t y);
 void drawThumb(const uint8_t *b, int x, int y, int s, bool sil);
 void renderGallery();
 void galleryTap(int16_t x, int16_t y);
+void renderBox();
+void boxTap(int16_t x, int16_t y);
 void drawBattery();
 void drawHeader(const char *name, uint16_t nameColor, const char *msg);
 void drawCeremony();

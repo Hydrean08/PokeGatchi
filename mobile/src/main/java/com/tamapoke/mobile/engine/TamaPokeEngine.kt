@@ -66,6 +66,31 @@ object TamaPokeEngine {
     fun clean() = nativeClean()
     fun sweepPoop(): Boolean = nativeSweepPoop()
     fun toggleFavorite(dex: Int): Boolean = nativeToggleFavorite(dex)
+    fun swapWithBox(idx: Int): Boolean = nativeSwapWithBox(idx)
+    fun removeBoxSlot(idx: Int): Boolean = nativeRemoveBoxSlot(idx)
+    fun applyTrade(slot: Int, mon: BoxMonEntry): Boolean = nativeApplyTrade(
+        slot, mon.speciesId, mon.ageMinutes, mon.shiny,
+        mon.geneAtk, mon.geneDef, mon.geneSpe, mon.trAtk, mon.trDef, mon.trSpe,
+        mon.bond, mon.medals, mon.nick,
+    )
+    fun readBoxSlot(slot: Int): BoxMonEntry? {
+        val a = nativeGetBoxSlot(slot) ?: return null
+        if (a.size < 11) return null
+        val nick = nativeGetBoxNick(slot)
+        val spName = if (a[0] in 1..151) nativeGetSpeciesName(a[0]) else "PokeGatchi"
+        val lv = (1 + a[1] / 60).coerceIn(1, 999)
+        return BoxMonEntry(
+            slot = slot, speciesId = a[0], level = lv, ageMinutes = a[1],
+            geneAtk = a[2], geneDef = a[3], geneSpe = a[4],
+            trAtk = a[5], trDef = a[6], trSpe = a[7],
+            bond = a[8], shiny = a[9] != 0, medals = a[10],
+            nick = nick, displayName = nick.ifBlank { spName },
+        )
+    }
+    fun readAllBoxMons(): List<BoxMonEntry> {
+        val cnt = nativeGetBoxCount().coerceIn(0, 36)
+        return (0 until cnt).mapNotNull { readBoxSlot(it) }
+    }
     fun caress() = nativeCaress()
     fun rename(nick: String) = nativeRename(nick)
     fun evolve() = nativeEvolve()
@@ -101,7 +126,7 @@ object TamaPokeEngine {
 
     fun readPetSnapshot(): PetSnapshot {
         val a = nativeGetPetState() ?: return PetSnapshot()
-        if (a.size < 49) return PetSnapshot()
+        if (a.size < 51) return PetSnapshot()
         val f = a[43]
         return PetSnapshot(
             speciesId = a[0], level = a[1], fullness = a[2], joy = a[3], energy = a[4],
@@ -112,6 +137,7 @@ object TamaPokeEngine {
             strHi = a[23], battleWins = a[24], battleStreak = a[25], battleBestStreak = a[26],
             stepsToday = a[27], stepGoalMask = a[44], memHi = a[45],
             favDex = listOf(a[46], a[47], a[48]),
+            boxCount = a[49], farewellCount = a[50],
             eggCracks = a[28], eggRarity = a[29], ceremony = a[30],
             awaitingStarter = a[31] != 0, isEgg = a[32] != 0, sleeping = a[33] != 0,
             shiny = a[34] != 0, eating = a[35] != 0, showHeart = a[36] != 0,
@@ -206,6 +232,16 @@ object TamaPokeEngine {
     private external fun nativeClean()
     private external fun nativeSweepPoop(): Boolean
     private external fun nativeToggleFavorite(dex: Int): Boolean
+    private external fun nativeSwapWithBox(idx: Int): Boolean
+    private external fun nativeRemoveBoxSlot(idx: Int): Boolean
+    private external fun nativeApplyTrade(
+        slot: Int, speciesId: Int, ageMin: Int, shiny: Boolean,
+        gAtk: Int, gDef: Int, gSpe: Int, tAtk: Int, tDef: Int, tSpe: Int,
+        bond: Int, medals: Int, nick: String,
+    ): Boolean
+    private external fun nativeGetBoxCount(): Int
+    private external fun nativeGetBoxSlot(slot: Int): IntArray?
+    private external fun nativeGetBoxNick(slot: Int): String
     private external fun nativeCaress()
     private external fun nativeRename(nick: String)
     private external fun nativeEvolve()

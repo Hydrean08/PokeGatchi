@@ -179,6 +179,8 @@ bool galleryOpen = false;
 bool galleryDirty = false;
 int galleryPage = 0;        // 10 paginas de 16
 int16_t galleryDetail = 0;  // dex en vista detalle, 0 = rejilla
+bool boxOpen = false;
+uint8_t boxPage = 0;
 
 bool screenOff = false;       // original 1.75: single PWR; 1.75C: triple-press lock
 uint8_t userDim = 0;          // nivel de brillo de ajustes (power.h): 0 alto, 1 medio, 2 bajo
@@ -1145,7 +1147,7 @@ void openClock();  // prototipo
 
 void onSwipeV(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
-  if (gameOpen || galleryOpen || kbOpen || sackOpen || memOpen || battle.isOpen() || pet.ceremony) return;
+  if (gameOpen || galleryOpen || kbOpen || sackOpen || memOpen || boxOpen || battle.isOpen() || pet.ceremony) return;
   if (clockOpen) { clockOpen = false; return; }
   if (cardOpen) {
     if (dir < 0) cardOpen = false;  // arriba cierra la ficha
@@ -1163,6 +1165,15 @@ void onSwipeV(int dir) {
 void onSwipe(int dir) {
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
   if (gameOpen || kbOpen || clockOpen || memOpen || battle.isOpen()) return;
+  if (boxOpen) {
+    int pages = (pet.boxUsed + 3) / 4;
+    if (pages < 1) pages = 1;
+    int np = (int)boxPage + (dir > 0 ? -1 : 1);
+    if (np < 0) { boxOpen = false; return; }
+    if (np >= pages) np = pages - 1;
+    boxPage = (uint8_t)np;
+    return;
+  }
   if (cardOpen) {  // dentro de la ficha: cambiar entre las 4 paginas
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
     cardPage = p < 0 ? 0 : (p > 3 ? 3 : p);
@@ -1209,6 +1220,10 @@ void onTap(int16_t x, int16_t y) {
     }
     return;
   }
+  if (boxOpen) {
+    boxTap(x, y);
+    return;
+  }
   if (galleryOpen) {
     galleryTap(x, y);
     return;
@@ -1224,7 +1239,11 @@ void onTap(int16_t x, int16_t y) {
   if (pet.ceremony) return;  // durante la despedida no hay botones
   if (cardOpen) {
     if (cardPage == 0 && y < 84) openKeyboard();  // tocar el nombre = renombrar
-    else if (cardPage == 1 && y >= 296 && y <= 344 && x >= 58 + UI_DX && x <= 226 + UI_DX) {
+    else if (cardPage == 0 && x >= CX - 70 && x <= CX + 70 && y >= 326 && y <= 366) {
+      cardOpen = false;
+      boxOpen = true;
+      boxPage = 0;
+    } else if (cardPage == 1 && y >= 296 && y <= 344 && x >= 58 + UI_DX && x <= 226 + UI_DX) {
       cardOpen = false;
       startSack();
     } else if (cardPage == 1 && y >= 296 && y <= 344 && x >= 240 + UI_DX && x <= 408 + UI_DX) {
@@ -1617,15 +1636,19 @@ void printT(const char *s) {
 static bool staticScreen() {
   if (pet.awaitingStarter()) return true;
   if (galleryOpen || gameOpen || sackOpen || memOpen || battle.isOpen()) return false;  // la galeria gestiona su propio repintado
-  if (kbOpen || clockOpen) return true;
+  if (kbOpen || clockOpen || boxOpen) return true;
   return cardOpen && cardPage != 0;  // la pagina 0 tiene el retrato animado
 }
 static uint32_t mixKey(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 static uint32_t screenKey() {
   uint32_t h = 2166136261u;
-  h = mixKey(h, pet.awaitingStarter() ? 1 : kbOpen ? 2 : clockOpen ? 3 : 4 + cardPage);
+  h = mixKey(h, pet.awaitingStarter() ? 1 : kbOpen ? 2 : clockOpen ? 3 : boxOpen ? 10 : 4 + cardPage);
   h = mixKey(h, sdEpoch);
-  if (kbOpen) {
+  if (boxOpen) {
+    h = mixKey(h, boxPage);
+    h = mixKey(h, pet.boxUsed);
+    h = mixKey(h, (uint32_t)pet.speciesId);
+  } else if (kbOpen) {
     h = mixKey(h, nameLen);
     for (int i = 0; i < nameLen; i++) h = mixKey(h, (uint8_t)nameBuf[i]);
   } else if (clockOpen) {
@@ -1680,6 +1703,10 @@ bool render() {
   }
   if (pet.awaitingStarter()) {  // primera partida: elegir inicial (prioridad total)
     renderStarterSelect();
+    return true;
+  }
+  if (boxOpen) {
+    renderBox();
     return true;
   }
   if (galleryOpen) {
@@ -2756,12 +2783,20 @@ void renderCardProfile() {
            (unsigned long)(pet.ageMinutes / 1440));
   gfx->setTextColor(UI_INK);
   setSize(2);
-  setCur(centerX(info, 2), 296);
+  setCur(centerX(info, 2), 286);
   printT(info);
 
   gfx->setTextColor(UI_TRACK);
-  setCur(centerX(T(S_RENAME_HINT), 2), 332);
+  setCur(centerX(T(S_RENAME_HINT), 2), 308);
   printT(T(S_RENAME_HINT));
+
+  char bLbl[18];
+  snprintf(bLbl, sizeof(bLbl), "BOX (%u)", pet.boxUsed);
+  gfx->fillRoundRect(CX - 64, 332, 128, 30, 10, 0x4C98);
+  gfx->setTextColor(UI_WHITE);
+  setSize(2);
+  setCur(centerX(bLbl, 2), 340);
+  printT(bLbl);
 }
 
 // pagina 1: combate (4 barras + botones entrenar/batalla)
@@ -3139,6 +3174,81 @@ void galleryTap(int16_t x, int16_t y) {
   if (dex > 151) return;
   galleryDetail = dex;
   galleryPmd.load(dex, pet.isShinyRegistered(dex));
+}
+
+void renderBox() {
+  gfx->fillScreen(RGB565_BLACK);
+  fillBackdrop(UI_BG_DAY);
+  char head[20];
+  snprintf(head, sizeof(head), "BOX %u/%u", pet.boxUsed, BOX_CAPACITY);
+  gfx->setTextColor(UI_INK);
+  setSize(3);
+  setCur(centerX(head, 3), 34);
+  printT(head);
+
+  if (pet.boxUsed == 0) {
+    setSize(2);
+    gfx->setTextColor(UI_TRACK);
+    setCur(centerX("Box is empty", 2), 186);
+    printT("Box is empty");
+    setCur(centerX("3d Farewell stores here", 2), 218);
+    printT("3d Farewell stores here");
+  } else {
+    int pages = (pet.boxUsed + 3) / 4;
+    if (boxPage >= pages) boxPage = (uint8_t)(pages - 1);
+    for (int r = 0; r < 4; r++) {
+      int idx = boxPage * 4 + r;
+      if (idx >= pet.boxUsed) break;
+      const BoxMon &m = pet.box[idx];
+      int x = 68 + UI_DX, y = 80 + r * 68, w = 330, h = 60;
+      gfx->fillRoundRect(x, y, w, h, 12, UI_WHITE);
+      gfx->drawRoundRect(x, y, w, h, 12, UI_INK);
+      const uint8_t *t = thumbs.get(m.speciesId);
+      if (t) drawThumb(t, x - 14, y - 10, 1, false);
+      const char *nm = m.nick[0] ? m.nick : dexName(m.speciesId);
+      char line[28];
+      snprintf(line, sizeof(line), "%s%s", m.shiny ? "*" : "", nm);
+      gfx->setTextColor(DEX_TBL[m.speciesId].accent);
+      setSize(2);
+      setCur(x + 56, y + 10);
+      printT(line);
+      char sub[24];
+      uint32_t lv = 1 + m.ageMinutes / MINUTES_PER_LEVEL;
+      if (lv > 999) lv = 999;
+      snprintf(sub, sizeof(sub), "Lv.%lu  SWAP", (unsigned long)lv);
+      gfx->setTextColor(UI_TRACK);
+      setCur(x + 56, y + 34);
+      printT(sub);
+    }
+    for (int i = 0; i < pages; i++) {
+      int px = CX - (pages * 14) / 2 + i * 14 + 4;
+      if (i == boxPage) gfx->fillCircle(px, 366, 4, UI_INK);
+      else gfx->drawCircle(px, 366, 3, UI_INK);
+    }
+  }
+  gfx->setTextColor(UI_INK);
+  setSize(2);
+  setCur(centerX(T(S_DETAIL_BACK), 2), 400);
+  printT(T(S_DETAIL_BACK));
+  flushUI();
+}
+
+void boxTap(int16_t x, int16_t y) {
+  if (y < 72 || y >= 384) {
+    boxOpen = false;
+    sfxPlay(SFX_TAP);
+    return;
+  }
+  if (pet.boxUsed == 0 || x < 68 + UI_DX || x > 398 + UI_DX || y < 80) return;
+  int r = (y - 80) / 68;
+  int oy = (y - 80) % 68;
+  if (r < 0 || r >= 4 || oy >= 60) return;
+  int idx = boxPage * 4 + r;
+  if (idx >= pet.boxUsed) return;
+  if (pet.swapWithBox((uint8_t)idx)) {
+    boxOpen = false;
+    lastRender = millis() - 200u;
+  }
 }
 
 void drawBattery() {

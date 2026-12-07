@@ -175,7 +175,7 @@ bool wearPrefsMergeBlob(const uint8_t *remoteData, size_t remoteLen, bool remote
 
   mergeBitmask(dst, src, "dexreg");
   mergeBitmask(dst, src, "dexsh");
-  for (const char *k : {"ghi", "mhi", "shi", "bstrk", "bwin", "bbst", "tmedal"}) {
+  for (const char *k : {"ghi", "mhi", "shi", "bstrk", "bwin", "bbst", "tmedal", "farcnt"}) {
     mergeMaxU16(dst, src, k);
   }
 
@@ -212,10 +212,11 @@ bool wearPrefsMergeBlob(const uint8_t *remoteData, size_t remoteLen, bool remote
              "bond", "tatk", "tdef", "tspe", "gatk", "gdef", "gspe", "sleep",
              "nick", "seen", "strk", "cday", "medal", "mstone", "shy", "eshy",
              "stpk", "eggT2", "crack", "mist", "lend", "bk", "bstr", "stpr", "stps",
-             "favd", "mutms"
+             "favd", "boxcnt", "boxbin", "mutms"
          }) {
       auto it = src.find(k);
       if (it != src.end()) dst[k] = it->second;
+      else if (std::strcmp(k, "boxbin") == 0 && src.find("boxcnt") != src.end()) dst.erase(k);
     }
   }
 

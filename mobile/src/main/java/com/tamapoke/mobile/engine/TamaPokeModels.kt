@@ -56,6 +56,8 @@ data class PetSnapshot(
     val stepGoalMask: Int = 0,
     val memHi: Int = 0,
     val favDex: List<Int> = listOf(0, 0, 0),
+    val boxCount: Int = 0,
+    val farewellCount: Int = 0,
     val eggCracks: Int = 0,
     val eggRarity: Int = 1,
     val ceremony: Int = 0,
@@ -143,4 +145,22 @@ data class DexDetailEntry(
     val evolvesToName: String,
     val evolveLevel: Int,
     val rarity: Int,
+)
+
+data class BoxMonEntry(
+    val slot: Int,
+    val speciesId: Int,
+    val level: Int,
+    val ageMinutes: Int,
+    val geneAtk: Int,
+    val geneDef: Int,
+    val geneSpe: Int,
+    val trAtk: Int,
+    val trDef: Int,
+    val trSpe: Int,
+    val bond: Int,
+    val shiny: Boolean,
+    val medals: Int,
+    val nick: String,
+    val displayName: String,
 )

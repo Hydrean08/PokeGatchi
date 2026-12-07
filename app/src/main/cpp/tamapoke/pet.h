@@ -18,6 +18,7 @@
 #define STEPS_PER_SPEED_TRAIN 500U         // 500 steps = +1 SPD training & +1 bond
 #define MAX_STEPS_BATCH 50000U             // guard against bogus sensor spikes
 #define MAX_FAV_DEX 3
+#define BOX_CAPACITY 36
 #define POOP_SWEEP_HYGIENE 20
 #define MEMORY_GAME_ENERGY_COST 5
 enum : uint8_t {
@@ -44,6 +45,23 @@ static inline uint32_t timeLeft(uint32_t deadline) {
 enum : uint8_t { CER_NONE = 0, CER_FAREWELL, CER_RUNAWAY, CER_RELEASE };
 
 enum PetMood : uint8_t { MOOD_HAPPY, MOOD_SAD, MOOD_EATING, MOOD_SLEEPING };
+
+#pragma pack(push, 1)
+struct BoxMon {
+  int16_t speciesId = 0;
+  uint32_t ageMinutes = 0;
+  uint8_t geneAtk = 100;
+  uint8_t geneDef = 100;
+  uint8_t geneSpe = 100;
+  uint8_t trAtk = 0;
+  uint8_t trDef = 0;
+  uint8_t trSpe = 0;
+  uint8_t bond = 0;
+  uint8_t shiny = 0;
+  uint16_t medals = 0;
+  char nick[12] = "";
+};
+#pragma pack(pop)
 
 // medallas del individuo (bitmask)
 enum : uint16_t {
@@ -98,6 +116,9 @@ public:
   uint32_t lastStepDay = 0;
   uint8_t stepGoalMask = 0;
   int16_t favDex[MAX_FAV_DEX] = { 0, 0, 0 };
+  BoxMon box[BOX_CAPACITY] = {};
+  uint8_t boxUsed = 0;
+  uint16_t farewellCount = 0;
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   void update(uint32_t nowMs);  // llamar en cada loop()
@@ -116,6 +137,11 @@ public:
   void addSteps(uint32_t delta);         // Wear OS hardware pedometer progress
   bool isFavorite(int16_t dex) const;
   bool toggleFavorite(int16_t dex);
+  bool archiveCurrentToBox();
+  bool addMonToBox(const BoxMon &mon);
+  bool removeBoxSlot(uint8_t idx);
+  bool swapWithBox(uint8_t idx);
+  bool applyTrade(int slot, const BoxMon &incoming);
 
   // stats de combate: base real de gen 1 x genes + nivel + entrenamiento
   uint16_t atkStat() const;
