@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.provider.Settings;
+import android.util.Log;
 import androidx.core.content.FileProvider;
 import com.google.android.gms.wearable.Node;
 import com.google.android.gms.wearable.Wearable;
@@ -24,8 +25,15 @@ public final class WatchApkInstaller {
 
     private WatchApkInstaller() {}
 
+    public static File getUpdateApkFile(Context ctx) {
+        File dir = new File(ctx.getCacheDir(), "updates");
+        if (!dir.exists()) dir.mkdirs();
+        return new File(dir, "pokegatchi-watch-update.apk");
+    }
+
     public static void sendStatus(Context ctx, String nodeId, String msg) {
         if (ctx == null || msg == null) return;
+        Log.i("PokeGatchi", "WatchUpdateStatus: " + msg);
         byte[] data = msg.getBytes(StandardCharsets.UTF_8);
         if (nodeId != null && !nodeId.isEmpty()) {
             Wearable.getMessageClient(ctx).sendMessage(nodeId, PATH_UPDATE_STATUS, data);

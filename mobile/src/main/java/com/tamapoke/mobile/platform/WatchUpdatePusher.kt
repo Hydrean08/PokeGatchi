@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.Wearable
 import java.io.File
@@ -51,7 +52,7 @@ object WatchUpdatePusher {
                         val cb = object : ChannelClient.ChannelCallback() {
                             override fun onOutputClosed(channel: ChannelClient.Channel, reason: Int, err: Int) {
                                 channelClient.unregisterChannelCallback(this)
-                                channelClient.close(channel)
+                                Log.i("PokeGatchi", "onOutputClosed reason=$reason err=$err")
                                 if (reason == CLOSE_REASON_NORMAL) {
                                     mainHandler.post { onStatus("APK sent — waiting for watch installer…") }
                                 } else {
