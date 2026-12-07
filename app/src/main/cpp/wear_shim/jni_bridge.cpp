@@ -282,6 +282,11 @@ Java_com_tamapoke_watch_MainActivity_nativeReloadFromDisk(JNIEnv *, jobject) {
   wearCoreReloadFromDisk();
 }
 
+JNIEXPORT jlong JNICALL
+Java_com_tamapoke_watch_MainActivity_nativeGetMutatedMs(JNIEnv *, jobject) {
+  return static_cast<jlong>(wearCoreGetMutatedMs());
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_tamapoke_watch_WearSyncClient_nativeMergeSaveToDir(
     JNIEnv *env, jclass, jstring filesDir, jbyteArray data, jboolean remoteIsNewer) {

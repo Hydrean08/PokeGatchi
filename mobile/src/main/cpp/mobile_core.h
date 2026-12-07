@@ -42,6 +42,8 @@ void mobileRecordLinkBattleResult(bool won);
 void mobilePlaySfx(int id);
 std::vector<uint8_t> mobileExportSave();
 bool mobileMergeRemoteSave(const uint8_t *data, size_t len, bool remoteIsNewer);
+uint64_t mobileGetMutatedMs();
+void mobileReloadFromDisk();
 
 void mobileFillPetState(int32_t out[44]);
 void mobileFillBattleState(int32_t out[23]);

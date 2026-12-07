@@ -74,6 +74,14 @@ uint32_t readU32(const KvMap &m, const char *k, uint32_t def = 0) {
   return v;
 }
 
+uint64_t readU64(const KvMap &m, const char *k, uint64_t def = 0) {
+  auto it = m.find(k);
+  if (it == m.end() || it->second.size() != sizeof(uint64_t)) return def;
+  uint64_t v = 0;
+  std::memcpy(&v, it->second.data(), sizeof(uint64_t));
+  return v;
+}
+
 bool readBool(const KvMap &m, const char *k, bool def = false) {
   auto it = m.find(k);
   if (it == m.end() || it->second.size() != 1) return def;
@@ -128,6 +136,26 @@ std::vector<uint8_t> wearPrefsExportBlob() {
   return out;
 }
 
+void wearPrefsMarkMutated(uint64_t epochMs) {
+  if (epochMs == 0) return;
+  std::lock_guard<std::mutex> lock(gMux);
+  loadLocked();
+  KvMap &dst = gStore["tamapoke"];
+  uint64_t cur = readU64(dst, "mutms", 0);
+  uint64_t next = epochMs > cur ? epochMs : cur + 1;
+  writeVal<uint64_t>(dst, "mutms", next);
+  gDirty = true;
+  flushLocked();
+}
+
+uint64_t wearPrefsGetMutatedMs() {
+  std::lock_guard<std::mutex> lock(gMux);
+  loadLocked();
+  auto nsIt = gStore.find("tamapoke");
+  if (nsIt == gStore.end()) return 0;
+  return readU64(nsIt->second, "mutms", 0);
+}
+
 bool wearPrefsMergeBlob(const uint8_t *remoteData, size_t remoteLen, bool remoteIsNewer) {
   StoreMap remoteStore;
   if (!parseBlob(remoteData, remoteLen, remoteStore)) return false;
@@ -156,13 +184,27 @@ bool wearPrefsMergeBlob(const uint8_t *remoteData, size_t remoteLen, bool remote
   uint32_t lTot = readU32(dst, "stpt", 0), rTot = readU32(src, "stpt", 0);
   if (rTot > lTot) writeVal<uint32_t>(dst, "stpt", rTot);
 
-  bool takeLive = remoteIsNewer || !readBool(dst, "init", false);
+  bool localAwaiting = !readBool(dst, "init", false) || readBool(dst, "stpk", false);
+  bool remoteAwaiting = !readBool(src, "init", false) || readBool(src, "stpk", false);
+  uint64_t lMut = readU64(dst, "mutms", 0);
+  uint64_t rMut = readU64(src, "mutms", 0);
+  bool takeLive = false;
+  if (remoteAwaiting) {
+    takeLive = false;
+  } else if (localAwaiting) {
+    takeLive = true;
+  } else if (rMut > 0 || lMut > 0) {
+    takeLive = (rMut > lMut);
+  } else {
+    takeLive = remoteIsNewer && (readU32(src, "age", 0) >= readU32(dst, "age", 0));
+  }
   if (takeLive) {
     for (const char *k : {
              "init", "dexn", "age", "full", "joy", "ene", "hyg", "poop", "wgt",
              "bond", "tatk", "tdef", "tspe", "gatk", "gdef", "gspe", "sleep",
              "nick", "seen", "strk", "cday", "medal", "mstone", "shy", "eshy",
-             "stpk", "eggT2", "crack", "mist", "lend", "bk", "bstr", "stpr", "stps"
+             "stpk", "eggT2", "crack", "mist", "lend", "bk", "bstr", "stpr", "stps",
+             "mutms"
          }) {
       auto it = src.find(k);
       if (it != src.end()) dst[k] = it->second;

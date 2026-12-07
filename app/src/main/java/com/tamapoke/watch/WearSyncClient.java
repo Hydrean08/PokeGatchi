@@ -19,6 +19,7 @@ public final class WearSyncClient {
 
     private static final String PREFS_NAME = "tamapoke_wear_sync";
     private static final String KEY_LAST_LOCAL_MS = "last_local_ms";
+    private static final String KEY_LAST_PUSHED_MUT_MS = "last_pushed_mut_ms";
     private static final String KEY_LAST_APPLIED_MS = "last_applied_ms";
 
     private WearSyncClient() {
@@ -26,16 +27,19 @@ public final class WearSyncClient {
 
     public static native boolean nativeMergeSaveToDir(String filesDir, byte[] data, boolean remoteIsNewer);
 
-    public static void pushSave(Context context, byte[] blob) {
-        if (context == null || blob == null || blob.length == 0) return;
-        long now = System.currentTimeMillis();
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-                .putLong(KEY_LAST_LOCAL_MS, now)
+    public static void pushSave(Context context, byte[] blob, long mutatedMs) {
+        if (context == null || blob == null || blob.length == 0 || mutatedMs <= 0L) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        long lastPushed = prefs.getLong(KEY_LAST_PUSHED_MUT_MS, 0L);
+        if (mutatedMs <= lastPushed) return;
+        prefs.edit()
+                .putLong(KEY_LAST_LOCAL_MS, mutatedMs)
+                .putLong(KEY_LAST_PUSHED_MUT_MS, mutatedMs)
                 .apply();
         PutDataMapRequest req = PutDataMapRequest.create(SYNC_PATH);
         DataMap map = req.getDataMap();
         map.putByteArray("nvs_blob", blob);
-        map.putLong("sync_ms", now);
+        map.putLong("sync_ms", mutatedMs);
         map.putString("source", SOURCE_WATCH);
         Wearable.getDataClient(context.getApplicationContext())
                 .putDataItem(req.asPutDataRequest().setUrgent());
@@ -82,7 +86,12 @@ public final class WearSyncClient {
         boolean remoteIsNewer = remoteMs > lastLocal;
         boolean ok = nativeMergeSaveToDir(context.getFilesDir().getAbsolutePath(), blob, remoteIsNewer);
         if (ok) {
-            prefs.edit().putLong(KEY_LAST_APPLIED_MS, remoteMs).apply();
+            SharedPreferences.Editor ed = prefs.edit().putLong(KEY_LAST_APPLIED_MS, remoteMs);
+            if (remoteMs > lastLocal) {
+                ed.putLong(KEY_LAST_LOCAL_MS, remoteMs);
+                ed.putLong(KEY_LAST_PUSHED_MUT_MS, remoteMs);
+            }
+            ed.apply();
             Intent intent = new Intent(ACTION_SAVE_SYNCED);
             intent.setPackage(context.getPackageName());
             context.sendBroadcast(intent);

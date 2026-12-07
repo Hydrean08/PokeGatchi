@@ -88,6 +88,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
     private native byte[] nativeExportSave();
     private native boolean nativeMergeSave(byte[] data, boolean remoteIsNewer);
     private native void nativeReloadFromDisk();
+    private native long nativeGetMutatedMs();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -194,7 +195,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Ch
         }
         nativeOnPause();
         publishComplicationState();
-        WearSyncClient.pushSave(this, nativeExportSave());
+        WearSyncClient.pushSave(this, nativeExportSave(), nativeGetMutatedMs());
         if (notifsEnabled && hasNotifPermission()) {
             PetNotificationScheduler.scheduleFromSnapshot(this, nativeGetNotifSchedule(), nativeGetPetName());
         } else {

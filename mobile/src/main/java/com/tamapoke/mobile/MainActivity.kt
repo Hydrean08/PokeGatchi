@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
 
     private val syncReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            TamaPokeEngine.reloadFromDisk()
             syncMessage = "Synced latest progress from Watch"
             refreshSnapshot()
         }
@@ -279,6 +280,7 @@ class MainActivity : ComponentActivity() {
         PhoneWearSyncClient.checkWatchStatus(this) { watchStatus = it }
         PhoneWearSyncClient.pullLatest(this) { merged ->
             if (merged) runOnUiThread {
+                TamaPokeEngine.reloadFromDisk()
                 syncMessage = "Synced latest progress from Watch"
                 refreshSnapshot()
             }

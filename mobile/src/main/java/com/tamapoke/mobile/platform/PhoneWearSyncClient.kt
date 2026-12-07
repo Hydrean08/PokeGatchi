@@ -16,21 +16,34 @@ object PhoneWearSyncClient {
 
     private const val PREFS_NAME = "tamapoke_phone_sync"
     private const val KEY_LAST_LOCAL_MS = "last_local_ms"
+    private const val KEY_LAST_PUSHED_MUT_MS = "last_pushed_mut_ms"
     private const val KEY_LAST_APPLIED_MS = "last_applied_ms"
 
-    fun pushSave(context: Context, onDone: ((Boolean, String) -> Unit)? = null) {
+    fun pushSave(context: Context, force: Boolean = false, onDone: ((Boolean, String) -> Unit)? = null) {
         val blob = TamaPokeEngine.exportSave()
         if (blob == null || blob.isEmpty()) {
             onDone?.invoke(false, "Nothing to sync yet")
             return
         }
-        val now = System.currentTimeMillis()
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putLong(KEY_LAST_LOCAL_MS, now)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val mutMs = TamaPokeEngine.getMutatedMs()
+        val lastPushed = prefs.getLong(KEY_LAST_PUSHED_MUT_MS, 0L)
+        if (!force && (mutMs <= 0L || mutMs <= lastPushed)) {
+            onDone?.invoke(false, "Already in sync")
+            return
+        }
+        if (TamaPokeEngine.readPetSnapshot().awaitingStarter) {
+            onDone?.invoke(false, "Choose a starter first")
+            return
+        }
+        val syncMs = if (mutMs > 0L) mutMs else maxOf(prefs.getLong(KEY_LAST_LOCAL_MS, 0L), 1L)
+        prefs.edit()
+            .putLong(KEY_LAST_LOCAL_MS, maxOf(prefs.getLong(KEY_LAST_LOCAL_MS, 0L), syncMs))
+            .putLong(KEY_LAST_PUSHED_MUT_MS, maxOf(lastPushed, syncMs))
             .apply()
         val req = PutDataMapRequest.create(SYNC_PATH).apply {
             dataMap.putByteArray("nvs_blob", blob)
-            dataMap.putLong("sync_ms", now)
+            dataMap.putLong("sync_ms", syncMs)
             dataMap.putString("source", SOURCE_PHONE)
         }.asPutDataRequest().setUrgent()
 
@@ -68,10 +81,16 @@ object PhoneWearSyncClient {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (remoteMs <= prefs.getLong(KEY_LAST_APPLIED_MS, 0L)) return false
 
-        val remoteIsNewer = remoteMs > prefs.getLong(KEY_LAST_LOCAL_MS, 0L)
+        val lastLocal = prefs.getLong(KEY_LAST_LOCAL_MS, 0L)
+        val remoteIsNewer = remoteMs > lastLocal
         val ok = TamaPokeEngine.mergeSaveInDir(context.filesDir.absolutePath, blob, remoteIsNewer)
         if (ok) {
-            prefs.edit().putLong(KEY_LAST_APPLIED_MS, remoteMs).apply()
+            val ed = prefs.edit().putLong(KEY_LAST_APPLIED_MS, remoteMs)
+            if (remoteMs > lastLocal) {
+                ed.putLong(KEY_LAST_LOCAL_MS, remoteMs)
+                ed.putLong(KEY_LAST_PUSHED_MUT_MS, remoteMs)
+            }
+            ed.apply()
             TamaPokeWidgetProvider.requestUpdate(context)
             context.sendBroadcast(Intent(ACTION_SAVE_SYNCED).setPackage(context.packageName))
         }
@@ -80,7 +99,7 @@ object PhoneWearSyncClient {
 
     fun syncNow(context: Context, onStatus: (String) -> Unit) {
         pullLatest(context) { pulled ->
-            pushSave(context) { ok, msg ->
+            pushSave(context, force = true) { ok, msg ->
                 onStatus(if (pulled && ok) "Merged watch save & pushed update" else msg)
             }
         }

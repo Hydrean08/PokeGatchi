@@ -88,6 +88,8 @@ object TamaPokeEngine {
     fun recordLinkBattleResult(won: Boolean) = nativeRecordLinkBattleResult(won)
     fun playSfx(id: Int) = nativePlaySfx(id)
     fun exportSave(): ByteArray? = nativeExportSave()
+    fun getMutatedMs(): Long = nativeGetMutatedMs()
+    fun reloadFromDisk() = nativeReloadFromDisk()
     fun mergeSave(data: ByteArray, remoteIsNewer: Boolean): Boolean =
         if (initialized) nativeMergeSave(data, remoteIsNewer) else false
     fun mergeSaveInDir(filesDir: String, data: ByteArray, remoteIsNewer: Boolean): Boolean =
@@ -227,6 +229,8 @@ object TamaPokeEngine {
     private external fun nativeRecordLinkBattleResult(won: Boolean)
     private external fun nativePlaySfx(id: Int)
     private external fun nativeExportSave(): ByteArray?
+    private external fun nativeGetMutatedMs(): Long
+    private external fun nativeReloadFromDisk()
     private external fun nativeMergeSave(data: ByteArray, remoteIsNewer: Boolean): Boolean
     private external fun nativeMergeSaveToDir(filesDir: String, data: ByteArray, remoteIsNewer: Boolean): Boolean
 }

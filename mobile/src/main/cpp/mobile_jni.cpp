@@ -274,4 +274,12 @@ JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_native
   return ok ? JNI_TRUE : JNI_FALSE;
 }
 
+JNIEXPORT jlong JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetMutatedMs(JNIEnv *, jobject) {
+  return static_cast<jlong>(mobileGetMutatedMs());
+}
+
+JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeReloadFromDisk(JNIEnv *, jobject) {
+  mobileReloadFromDisk();
+}
+
 }  // extern "C"

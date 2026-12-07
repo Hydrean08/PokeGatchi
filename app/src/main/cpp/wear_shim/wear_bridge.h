@@ -60,3 +60,4 @@ bool wearCoreRenderPetIcon(uint32_t *argbOut, int size);
 std::vector<uint8_t> wearCoreExportSave();
 bool wearCoreMergeRemoteSave(const uint8_t *data, size_t len, bool remoteIsNewer);
 void wearCoreReloadFromDisk();
+uint64_t wearCoreGetMutatedMs();

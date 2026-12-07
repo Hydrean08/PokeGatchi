@@ -11,6 +11,7 @@
 #include "tamapoke_prototypes.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 
 #include "TamaPoke.ino"
@@ -24,7 +25,47 @@ bool gInitialized = false;
 bool gFirstResumePending = true;
 bool gStepsEnabled = false;
 bool gNotifsEnabled = false;
+uint64_t gLastFingerprint = 0;
 void (*gToggleRequestCb)(int feature, bool enable) = nullptr;
+
+uint64_t wallClockMs() {
+  using namespace std::chrono;
+  return static_cast<uint64_t>(duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count());
+}
+
+uint64_t petFingerprint() {
+  uint64_t h = 14695981039346656037ULL;
+  auto mix = [&](uint64_t v) { h ^= v; h *= 1099511628211ULL; };
+  mix(static_cast<uint64_t>(pet.speciesId));
+  mix(static_cast<uint64_t>(pet.awaitingStarter() ? 1 : 0));
+  mix(static_cast<uint64_t>(pet.ageMinutes));
+  mix(static_cast<uint64_t>(pet.fullness));
+  mix(static_cast<uint64_t>(pet.joy));
+  mix(static_cast<uint64_t>(pet.energy));
+  mix(static_cast<uint64_t>(pet.hygiene));
+  mix(static_cast<uint64_t>(pet.poops));
+  mix(static_cast<uint64_t>(pet.weight));
+  mix(static_cast<uint64_t>(pet.bond));
+  mix(static_cast<uint64_t>(pet.trAtk));
+  mix(static_cast<uint64_t>(pet.trDef));
+  mix(static_cast<uint64_t>(pet.trSpe));
+  mix(static_cast<uint64_t>(pet.battleWins));
+  mix(static_cast<uint64_t>(pet.stepsToday));
+  mix(static_cast<uint64_t>(pet.eggCracks()));
+  mix(static_cast<uint64_t>(pet.sleeping ? 1 : 0));
+  mix(static_cast<uint64_t>(pet.careMistakes));
+  mix(static_cast<uint64_t>(pet.ceremony));
+  for (int i = 0; i < 12 && pet.nick[i]; i++) mix(static_cast<uint8_t>(pet.nick[i]));
+  return h;
+}
+
+void syncMutationIfChanged() {
+  uint64_t fp = petFingerprint();
+  if (fp != gLastFingerprint) {
+    gLastFingerprint = fp;
+    wearPrefsMarkMutated(wallClockMs());
+  }
+}
 
 void loadWearOptions() {
   Preferences p;
@@ -58,11 +99,13 @@ void wearCoreInit(const char *saveDir, const char *assetsDir) {
   lastRender = millis() - 200u;
   gInitialized = true;
   gFirstResumePending = true;
+  gLastFingerprint = petFingerprint();
 }
 
 bool wearCoreStep() {
   if (!gInitialized) return false;
   loop();
+  syncMutationIfChanged();
   wearPrefsFlush();
   return gfx->takeFrameDirty();
 }
@@ -126,6 +169,7 @@ void wearCoreResume() {
   screenOff = false;
   screenKeyValid = false;
   galleryDirty = true;
+  gLastFingerprint = petFingerprint();
 }
 
 const uint16_t *wearCoreFramebuffer() { return gfx->frontBuffer(); }
@@ -162,6 +206,7 @@ void wearSetToggleRequestCallback(void (*fn)(int feature, bool enable)) {
 void wearCoreAddSteps(uint32_t delta) {
   if (!gInitialized || !gStepsEnabled || delta == 0) return;
   pet.addSteps(delta);
+  syncMutationIfChanged();
   wearPrefsFlush();
   screenKeyValid = false;
   lastRender = millis() - 200u;
@@ -354,7 +399,12 @@ void wearCoreReloadFromDisk() {
   pet.begin();
   loadWearOptions();
   ensureMon();
+  gLastFingerprint = petFingerprint();
   screenKeyValid = false;
   galleryDirty = true;
   lastRender = millis() - 200u;
+}
+
+uint64_t wearCoreGetMutatedMs() {
+  return wearPrefsGetMutatedMs();
 }

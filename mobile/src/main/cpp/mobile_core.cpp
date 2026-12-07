@@ -13,6 +13,7 @@
 #include "types_gen1.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 
@@ -52,6 +53,15 @@ void saveWearOpts() {
   p.putBool("wntf", gNotifsOn);
   p.end();
   wearPrefsFlush();
+}
+
+uint64_t wallClockMs() {
+  using namespace std::chrono;
+  return static_cast<uint64_t>(duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count());
+}
+
+void markLocalMutation() {
+  wearPrefsMarkMutated(wallClockMs());
 }
 }  // namespace
 
@@ -108,19 +118,24 @@ void mobileTick() {
   gPet.update(now);
   gBattle.update(gPet, now);
   audioSetSleeping(gPet.sleeping);
-  if (gPet.savePending()) gPet.flushSave();
+  if (gPet.savePending()) {
+    gPet.flushSave();
+    markLocalMutation();
+  }
   ensureActiveMon();
   wearPrefsFlush();
 }
 
 void mobileChooseStarter(int16_t dex) {
   gPet.chooseStarter(dex);
+  markLocalMutation();
   sfxPlay(SFX_TAP);
   wearPrefsFlush();
 }
 
 void mobileEggTap() {
   gPet.eggTap();
+  markLocalMutation();
   sfxPlay(SFX_TAP);
   ensureActiveMon();
   wearPrefsFlush();
@@ -128,30 +143,35 @@ void mobileEggTap() {
 
 void mobileFeedBerry(uint8_t color) {
   gPet.feedBerry(color);
+  markLocalMutation();
   sfxPlay(SFX_EAT);
   wearPrefsFlush();
 }
 
 void mobileFeedCandy() {
   gPet.feedCandy();
+  markLocalMutation();
   sfxPlay(SFX_EAT);
   wearPrefsFlush();
 }
 
 void mobilePlayQuick() {
   gPet.play();
+  markLocalMutation();
   sfxPlay(SFX_PLAY);
   wearPrefsFlush();
 }
 
 void mobilePlayBallResult(uint16_t score) {
   gPet.playResult(score);
+  markLocalMutation();
   sfxPlay(score >= 5 ? SFX_MEDAL : SFX_LEVEL);
   wearPrefsFlush();
 }
 
 uint8_t mobileTrainStrength(uint16_t hits) {
   uint8_t gain = gPet.trainStrength(hits);
+  markLocalMutation();
   sfxPlay(gain > 0 ? SFX_MEDAL : SFX_PLAY);
   wearPrefsFlush();
   return gain;
@@ -159,56 +179,66 @@ uint8_t mobileTrainStrength(uint16_t hits) {
 
 void mobileToggleSleep() {
   gPet.toggleLight();
+  markLocalMutation();
   sfxPlay(SFX_TAP);
   wearPrefsFlush();
 }
 
 void mobileClean() {
   gPet.clean();
+  markLocalMutation();
   sfxPlay(SFX_HEART);
   wearPrefsFlush();
 }
 
 void mobileCaress() {
   gPet.caress();
+  markLocalMutation();
   if (!gPet.sleeping) sfxPlay(SFX_HEART);
   wearPrefsFlush();
 }
 
 void mobileRename(const char *nick) {
   gPet.rename(nick ? nick : "");
+  markLocalMutation();
   sfxPlay(SFX_TAP);
   wearPrefsFlush();
 }
 
 void mobileEvolve() {
   gPet.evolve();
+  markLocalMutation();
   ensureActiveMon();
   wearPrefsFlush();
 }
 
 void mobileDeclineEvolve() {
   gPet.declineEvolve();
+  markLocalMutation();
   sfxPlay(SFX_TAP);
 }
 
 void mobileFarewell() {
   gPet.startFarewell();
+  markLocalMutation();
   wearPrefsFlush();
 }
 
 void mobileDeclineFarewell() {
   gPet.declineFarewell();
+  markLocalMutation();
   sfxPlay(SFX_TAP);
 }
 
 void mobileRelease() {
   gPet.release();
+  markLocalMutation();
   wearPrefsFlush();
 }
 
 void mobileRunaway() {
   gPet.startRunaway();
+  markLocalMutation();
   wearPrefsFlush();
 }
 
@@ -224,6 +254,7 @@ bool mobileNotifsEnabled() { return gNotifsOn; }
 void mobileAddSteps(uint32_t delta) {
   if (!gInit || !gStepsOn || delta == 0) return;
   gPet.addSteps(delta);
+  markLocalMutation();
   ensureActiveMon();
   wearPrefsFlush();
 }
@@ -297,6 +328,10 @@ void mobileBattleAction(int act) {
   if (!gBattle.isOpen()) return;
   if (act < 0 || act > 2) return;
   gBattle.chooseAction(static_cast<BattleAction>(act), gPet, millis());
+  if (gPet.savePending()) {
+    gPet.flushSave();
+    markLocalMutation();
+  }
   wearPrefsFlush();
 }
 
@@ -464,6 +499,7 @@ const char *mobileNewMedalName() {
 void mobileRecordLinkBattleResult(bool won) {
   if (!gInit || gPet.isEgg() || gPet.ceremony != CER_NONE) return;
   gPet.battleResult(won, false);
+  markLocalMutation();
   sfxPlay(won ? SFX_MEDAL : SFX_DENY);
   wearPrefsFlush();
 }
@@ -477,12 +513,19 @@ std::vector<uint8_t> mobileExportSave() {
   return wearPrefsExportBlob();
 }
 
+void mobileReloadFromDisk() {
+  if (!gInit) return;
+  gPet.begin();
+  gMonFor = -999;
+  ensureActiveMon();
+}
+
 bool mobileMergeRemoteSave(const uint8_t *data, size_t len, bool remoteIsNewer) {
   if (!wearPrefsMergeBlob(data, len, remoteIsNewer)) return false;
-  if (gInit) {
-    gPet.begin();
-    gMonFor = -999;
-    ensureActiveMon();
-  }
+  mobileReloadFromDisk();
   return true;
+}
+
+uint64_t mobileGetMutatedMs() {
+  return wearPrefsGetMutatedMs();
 }

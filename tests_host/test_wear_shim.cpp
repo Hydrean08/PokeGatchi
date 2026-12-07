@@ -185,6 +185,20 @@ int main() {
   assert(p.getUChar("tspe", 0) >= 1);
   p.end();
 
+  wearPrefsResetMemory();
+  wearPrefsSetDir(tmpDir);
+  uint64_t baseMut = wearPrefsGetMutatedMs();
+  if (baseMut == 0) {
+    wearPrefsMarkMutated(1000);
+    baseMut = 1000;
+  }
+  {
+    Preferences lp;
+    assert(lp.begin("tamapoke", false));
+    lp.putBool("stpk", false);
+    lp.end();
+  }
+
   // Test Wear/Phone save merge via prefs_sync_merge
   char remoteDir[] = "/tmp/tamapoke_remote_XXXXXX";
   assert(::mkdtemp(remoteDir) != nullptr);
@@ -194,6 +208,7 @@ int main() {
     Preferences rp;
     assert(rp.begin("tamapoke", false));
     rp.putUChar("init", 1);
+    rp.putBool("stpk", false);
     rp.putShort("dexn", 25);
     rp.putUShort("bwin", 7);
     rp.putUShort("ghi", 42);
@@ -207,6 +222,7 @@ int main() {
     rp.putBytes("dexsh", rSh, sizeof(rSh));
     rp.end();
   }
+  wearPrefsMarkMutated(baseMut + 1000);
   std::vector<uint8_t> remoteBlob = wearPrefsExportBlob();
   assert(!remoteBlob.empty());
 
@@ -231,6 +247,75 @@ int main() {
     assert((mSh[(25 - 1) >> 3] & (1u << ((25 - 1) & 7))) != 0);
     mp.end();
   }
+  assert(wearPrefsGetMutatedMs() == baseMut + 1000);
+
+  // Older mutms remote (baseMut + 500) must NOT overwrite newer mutms local (baseMut + 1000), even if remoteIsNewer=true
+  char olderDir[] = "/tmp/tamapoke_older_XXXXXX";
+  assert(::mkdtemp(olderDir) != nullptr);
+  wearPrefsResetMemory();
+  wearPrefsSetDir(olderDir);
+  {
+    Preferences op;
+    assert(op.begin("tamapoke", false));
+    op.putUChar("init", 1);
+    op.putBool("stpk", false);
+    op.putShort("dexn", 7);
+    op.putUShort("bwin", 11);
+    op.end();
+  }
+  wearPrefsMarkMutated(baseMut + 500);
+  std::vector<uint8_t> olderBlob = wearPrefsExportBlob();
+
+  wearPrefsResetMemory();
+  wearPrefsSetDir(tmpDir);
+  assert(wearPrefsMergeBlob(olderBlob.data(), olderBlob.size(), true));
+  {
+    Preferences mp2;
+    assert(mp2.begin("tamapoke", true));
+    assert(mp2.getShort("dexn", -1) == 25);
+    assert(mp2.getUShort("bwin", 0) == 11);
+    mp2.end();
+  }
+  assert(wearPrefsGetMutatedMs() == baseMut + 1000);
+
+  // Starter-select (stpk=true) remote must NEVER overwrite active local
+  wearPrefsResetMemory();
+  wearPrefsSetDir(olderDir);
+  {
+    Preferences sp;
+    assert(sp.begin("tamapoke", false));
+    sp.putBool("stpk", true);
+    sp.putShort("dexn", -1);
+    sp.end();
+  }
+  wearPrefsMarkMutated(baseMut + 99999);
+  std::vector<uint8_t> starterBlob = wearPrefsExportBlob();
+
+  wearPrefsResetMemory();
+  wearPrefsSetDir(tmpDir);
+  assert(wearPrefsMergeBlob(starterBlob.data(), starterBlob.size(), true));
+  {
+    Preferences mp3;
+    assert(mp3.begin("tamapoke", true));
+    assert(mp3.getShort("dexn", -1) == 25);
+    assert(mp3.getBool("stpk", true) == false);
+    mp3.end();
+  }
+
+  // Active remote overwrites starter-select local even when remoteIsNewer=false
+  wearPrefsResetMemory();
+  wearPrefsSetDir(olderDir);
+  assert(wearPrefsMergeBlob(remoteBlob.data(), remoteBlob.size(), false));
+  {
+    Preferences mp4;
+    assert(mp4.begin("tamapoke", true));
+    assert(mp4.getShort("dexn", -1) == 25);
+    assert(mp4.getBool("stpk", true) == false);
+    mp4.end();
+  }
+
+  std::remove((std::string(olderDir) + "/tamapoke_nvs.bin").c_str());
+  ::rmdir(olderDir);
 
   std::remove((std::string(remoteDir) + "/tamapoke_nvs.bin").c_str());
   ::rmdir(remoteDir);
