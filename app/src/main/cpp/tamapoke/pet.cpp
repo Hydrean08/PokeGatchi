@@ -106,6 +106,7 @@ void Pet::update(uint32_t nowMs) {
   if (ceremony != CER_NONE && !timeLeft(ceremonyUntil)) {
     if (ceremony == CER_FAREWELL) {
       farewellCount++;
+      addBalls(BALL_SHINY, 1);
       archiveCurrentToBox();
     }
     newEgg();
@@ -367,6 +368,8 @@ void Pet::registerCare() {
   bondToday = 0;
   if (streak > bestStreak) bestStreak = streak;
   bond = clamp100(bond + 4);
+  addBalls(BALL_POKE, 2);
+  if (streak > 0 && streak % 7 == 0) addBalls(BALL_SHINY, 1);
   uint16_t ms = (streak >= 100) ? 100 : (streak >= 30) ? 30
               : (streak >= 7)   ? 7   : (streak >= 3)  ? 3 : 0;
   if (ms > lastMilestone) {
@@ -632,9 +635,31 @@ bool Pet::registerCaughtMon(const BoxMon &mon) {
   return true;
 }
 
+void Pet::addBalls(uint8_t kind, uint8_t count) {
+  if (kind >= BALL_COUNT || count == 0) return;
+  uint16_t next = static_cast<uint16_t>(balls[kind]) + count;
+  balls[kind] = next > BALL_CAPS[kind] ? BALL_CAPS[kind] : static_cast<uint8_t>(next);
+}
+
+bool Pet::consumeBall(uint8_t kind) {
+  if (kind >= BALL_COUNT || balls[kind] == 0) return false;
+  balls[kind]--;
+  save();
+  return true;
+}
+
 void Pet::awardGymBadge(int8_t gymIdx) {
   if (gymIdx < 0 || gymIdx >= 24) return;
-  gymBadges |= (1u << gymIdx);
+  uint32_t bit = (1u << gymIdx);
+  bool firstWin = (gymBadges & bit) == 0;
+  gymBadges |= bit;
+  if (firstWin) {
+    addBalls(BALL_ULTRA, 2);
+    uint32_t regMask = 0xFFu << ((gymIdx / 8) * 8);
+    if ((gymBadges & regMask) == regMask) addBalls(BALL_SHINY, 1);
+  } else {
+    addBalls(BALL_GREAT, 1);
+  }
   if (trAtk < 100) trAtk++;
   if (trDef < 100) trDef++;
   checkTrainerMedals();
@@ -961,9 +986,11 @@ void Pet::addSteps(uint32_t delta) {
     { 2000U, STEP_GOAL_2K,  15, 4, 15 },
     { 5000U, STEP_GOAL_5K,  25, 6, 30 },
   };
-  for (const auto &g : GOALS) {
+  for (int gi = 0; gi < 3; gi++) {
+    const auto &g = GOALS[gi];
     if (stepsToday >= g.req && !(stepGoalMask & g.bit)) {
       stepGoalMask |= g.bit;
+      addBalls(static_cast<uint8_t>(gi), 1);
       if (!isEgg()) {
         joy = clamp100(joy + g.joy);
         addBond(g.bond);
@@ -1084,6 +1111,7 @@ void Pet::save() {
   prefs.putUInt("gbdg", gymBadges);
   prefs.putUInt("tmed", trainerMedals);
   prefs.putUShort("ctch", catchCount);
+  prefs.putBytes("balls", balls, sizeof(balls));
   prefs.putUChar("wthk", weatherKind);
   prefs.putShort("wtht", weatherTempF);
   prefs.putUShort("wsr", sunriseMin);
@@ -1168,6 +1196,15 @@ void Pet::load() {
   gymBadges = prefs.getUInt("gbdg", 0);
   trainerMedals = prefs.getUInt("tmed", 0);
   catchCount = prefs.getUShort("ctch", 0);
+  if (prefs.isKey("balls")) {
+    std::memset(balls, 0, sizeof(balls));
+    prefs.getBytes("balls", balls, sizeof(balls));
+    for (int i = 0; i < BALL_COUNT; i++) {
+      if (balls[i] > BALL_CAPS[i]) balls[i] = BALL_CAPS[i];
+    }
+  } else {
+    balls[BALL_POKE] = 5; balls[BALL_GREAT] = 2; balls[BALL_ULTRA] = 1; balls[BALL_SHINY] = 1;
+  }
   weatherKind = prefs.getUChar("wthk", WTH_NONE);
   weatherTempF = prefs.getShort("wtht", 70);
   sunriseMin = prefs.getUShort("wsr", 360);

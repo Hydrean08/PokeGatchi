@@ -229,7 +229,7 @@ bool wearPrefsMergeBlob(const uint8_t *remoteData, size_t remoteLen, bool remote
              "bond", "tatk", "tdef", "tspe", "gatk", "gdef", "gspe", "sleep",
              "nick", "seen", "strk", "cday", "medal", "mstone", "shy", "eshy",
              "stpk", "eggT2", "eggr", "crack", "mist", "lend", "bk", "bstr", "stpr", "stps",
-             "favd", "boxcnt", "boxbin", "mutms"
+             "favd", "boxcnt", "boxbin", "balls", "mutms"
          }) {
       auto it = src.find(k);
       if (it != src.end()) dst[k] = it->second;

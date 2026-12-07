@@ -478,13 +478,11 @@ bool mobileStartGymBattle(int gymIdx) {
   return true;
 }
 
-bool mobileCatchBattleFoe() {
+bool mobileCatchBattleFoe(int ballKind) {
   if (!gInit || !gBattle.isOpen()) return false;
-  bool ok = gBattle.tryCatchFoe(gPet);
-  if (ok) {
-    markLocalMutation();
-    wearPrefsFlush();
-  }
+  bool ok = gBattle.tryCatchFoe(gPet, static_cast<uint8_t>(ballKind < 0 ? 0 : ballKind));
+  markLocalMutation();
+  wearPrefsFlush();
   return ok;
 }
 
@@ -504,9 +502,9 @@ void mobileCloseBattle() {
   gFoePmd.unload();
 }
 
-void mobileFillPetState(int32_t out[62]) {
+void mobileFillPetState(int32_t out[66]) {
   if (!out) return;
-  std::memset(out, 0, 62 * sizeof(int32_t));
+  std::memset(out, 0, 66 * sizeof(int32_t));
   if (!gInit) return;
 
   out[0] = gPet.speciesId;
@@ -575,11 +573,15 @@ void mobileFillPetState(int32_t out[62]) {
   out[59] = Pet::activeHoliday(nowEp);
   out[60] = gPet.eggRegion;
   out[61] = wearInstalledRegionsMask();
+  out[62] = gPet.balls[BALL_POKE];
+  out[63] = gPet.balls[BALL_GREAT];
+  out[64] = gPet.balls[BALL_ULTRA];
+  out[65] = gPet.balls[BALL_SHINY];
 }
 
-void mobileFillBattleState(int32_t out[26]) {
+void mobileFillBattleState(int32_t out[30]) {
   if (!out) return;
-  std::memset(out, 0, 26 * sizeof(int32_t));
+  std::memset(out, 0, 30 * sizeof(int32_t));
   out[0] = gBattle.phase;
   out[23] = -1;
   if (!gBattle.isOpen()) return;
@@ -608,6 +610,10 @@ void mobileFillBattleState(int32_t out[26]) {
   out[23] = gBattle.gymIndex;
   out[24] = gBattle.canCatch ? 1 : 0;
   out[25] = gBattle.caught ? 1 : 0;
+  out[26] = gBattle.catchChancePct(gPet, BALL_POKE);
+  out[27] = gBattle.catchChancePct(gPet, BALL_GREAT);
+  out[28] = gBattle.catchChancePct(gPet, BALL_ULTRA);
+  out[29] = gBattle.catchChancePct(gPet, BALL_SHINY);
 }
 
 void mobileFillDexSummary(int32_t out[386]) {

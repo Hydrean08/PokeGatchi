@@ -1775,6 +1775,7 @@ static uint32_t screenKey() {
                         (uint32_t)pet.berryKnown, (uint32_t)pet.strHi, (uint32_t)pet.stepsToday,
                         (uint32_t)pet.stepGoalMask, (uint32_t)pet.memHi,
                         (uint32_t)pet.gymBadges, (uint32_t)pet.trainerMedals, (uint32_t)pet.catchCount,
+                        (uint32_t)pet.balls[0], (uint32_t)pet.balls[1], (uint32_t)pet.balls[2], (uint32_t)pet.balls[3],
                         (uint32_t)pet.battleWins, (uint32_t)pet.battleStreak, (uint32_t)gLang })
       h = mixKey(h, v);
 #if BOARD_WEAR_OS
@@ -2933,11 +2934,12 @@ void renderCardStats() {
 
   int badgeCnt = 0;
   for (int i = 0; i < 24; i++) if (pet.gymBadges & (1u << i)) badgeCnt++;
-  char rec[36];
-  snprintf(rec, sizeof(rec), "Wins:%u  Badges:%d/24", pet.battleWins, badgeCnt);
+  char rec[64];
+  snprintf(rec, sizeof(rec), "W:%u B:%d/24 PK:%u GR:%u UL:%u SH:%u",
+           pet.battleWins, badgeCnt, pet.balls[0], pet.balls[1], pet.balls[2], pet.balls[3]);
   gfx->setTextColor(UI_TRACK);
-  setSize(2);
-  setCur(centerX(rec, 2), 80);
+  setSize(1);
+  setCur(centerX(rec, 1), 84);
   printT(rec);
 
   drawCardStat(118, T(S_STAT_ATK), pet.atkStat(), 260, UI_BAR_BAD);

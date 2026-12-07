@@ -173,7 +173,7 @@ object TamaPokeEngine {
 
     fun startBattle(): Boolean = nativeStartBattle()
     fun startGymBattle(gymIdx: Int): Boolean = nativeStartGymBattle(gymIdx)
-    fun catchBattleFoe(): Boolean = nativeCatchBattleFoe()
+    fun catchBattleFoe(ballKind: Int = 0): Boolean = nativeCatchBattleFoe(ballKind)
     fun battleAction(action: Int) = nativeBattleAction(action)
     fun closeBattle() = nativeCloseBattle()
     fun recordLinkBattleResult(won: Boolean) = nativeRecordLinkBattleResult(won)
@@ -189,7 +189,7 @@ object TamaPokeEngine {
 
     fun readPetSnapshot(): PetSnapshot {
         val a = nativeGetPetState() ?: return PetSnapshot()
-        if (a.size < 62) return PetSnapshot()
+        if (a.size < 66) return PetSnapshot()
         val f = a[43]
         return PetSnapshot(
             speciesId = a[0], level = a[1], fullness = a[2], joy = a[3], energy = a[4],
@@ -205,6 +205,7 @@ object TamaPokeEngine {
             weatherKind = a[54], weatherTempF = a[55], sunriseMin = a[56],
             sunsetMin = a[57], weatherMood = a[58], holiday = a[59],
             eggRegion = a[60], installedRegionsMask = a[61],
+            pokeBalls = a[62], greatBalls = a[63], ultraBalls = a[64], shinyBalls = a[65],
             eggCracks = a[28], eggRarity = a[29], ceremony = a[30],
             awaitingStarter = a[31] != 0, isEgg = a[32] != 0, sleeping = a[33] != 0,
             shiny = a[34] != 0, eating = a[35] != 0, showHeart = a[36] != 0,
@@ -225,7 +226,7 @@ object TamaPokeEngine {
 
     fun readBattleSnapshot(): BattleSnapshot {
         val a = nativeGetBattleState() ?: return BattleSnapshot()
-        if (a.size < 26) return BattleSnapshot()
+        if (a.size < 30) return BattleSnapshot()
         return BattleSnapshot(
             phase = a[0], isBoss = a[1] != 0, playerSpeciesId = a[2], playerLevel = a[3],
             playerHp = a[4], playerMaxHp = a[5], playerType1 = a[6], playerType2 = a[7],
@@ -235,6 +236,7 @@ object TamaPokeEngine {
             playerAnimAtk = a[18] != 0, playerAnimHurt = a[19] != 0,
             foeAnimAtk = a[20] != 0, foeAnimHurt = a[21] != 0,
             specialEffX4 = a[22], gymIndex = a[23], canCatch = a[24] != 0, caught = a[25] != 0,
+            pokeCatchPct = a[26], greatCatchPct = a[27], ultraCatchPct = a[28], shinyCatchPct = a[29],
             foeName = if (a[10] in 1..386) nativeGetSpeciesName(a[10]) else "",
             logLine = nativeGetBattleLog(),
         )
@@ -327,7 +329,7 @@ object TamaPokeEngine {
     private external fun nativeGetNotifSchedule(): IntArray?
     private external fun nativeStartBattle(): Boolean
     private external fun nativeStartGymBattle(gymIdx: Int): Boolean
-    private external fun nativeCatchBattleFoe(): Boolean
+    private external fun nativeCatchBattleFoe(ballKind: Int): Boolean
     private external fun nativeBattleAction(act: Int)
     private external fun nativeCloseBattle()
     private external fun nativeGetPetState(): IntArray?

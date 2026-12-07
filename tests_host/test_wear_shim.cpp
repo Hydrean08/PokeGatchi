@@ -209,6 +209,44 @@ int main() {
   pet.setEggRegion(0);
   assert(pet.removeBoxSlot(0));
 
+  // Test Ball inventory caps & catch rates + Shiny Ball
+  pet.addBalls(BALL_SHINY, 10);
+  assert(pet.balls[BALL_SHINY] == BALL_CAPS[BALL_SHINY]);  // capped at 3
+  pet.addBalls(BALL_POKE, 50);
+  assert(pet.balls[BALL_POKE] == BALL_CAPS[BALL_POKE]);    // capped at 15
+  battle.phase = B_VICTORY;
+  battle.gymIndex = -1;
+  battle.isBoss = false;
+  battle.foe.speciesId = 65;  // Alakazam (final evo)
+  battle.foe.level = 30;
+  battle.foe.shiny = false;
+  battle.canCatch = true;
+  battle.caught = false;
+  assert(battle.catchChancePct(pet, BALL_POKE) <= 15);
+  assert(battle.catchChancePct(pet, BALL_SHINY) == 0);
+  uint8_t shBefore = pet.balls[BALL_SHINY];
+  assert(!battle.tryCatchFoe(pet, BALL_SHINY));            // rejected without consuming
+  assert(pet.balls[BALL_SHINY] == shBefore);
+  assert(battle.canCatch == true);
+  battle.foe.shiny = true;
+  assert(battle.catchChancePct(pet, BALL_SHINY) == 100);
+  assert(battle.tryCatchFoe(pet, BALL_SHINY));             // 100% guaranteed on shiny
+  assert(pet.balls[BALL_SHINY] == shBefore - 1);
+  assert(battle.caught && !battle.canCatch);
+  assert(pet.removeBoxSlot(pet.boxUsed - 1));
+  battle.close();
+
+  // Verify daytime Clear wild encounters exclude Ghost/Dark non-boss spawns
+  pet.lastSeenEpoch = 1778414400U;  // noon
+  pet.setWeather(WTH_CLEAR, 74, 360, 1140, 1778414400U);
+  for (int i = 0; i < 12; i++) {
+    pet.battleStreak = 0;
+    battle.start(pet, 1000);
+    TypePair ftp = dexTypes(battle.foe.speciesId);
+    assert(ftp.t1 != T_GHOST && ftp.t2 != T_GHOST && ftp.t1 != T_DARK && ftp.t2 != T_DARK);
+    battle.close();
+  }
+
   // Test Box archive, swap, and remove on live pet
   assert(pet.speciesId == 4);
   BoxMon stored{};

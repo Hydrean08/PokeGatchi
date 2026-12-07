@@ -195,8 +195,8 @@ JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_native
 JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeStartGymBattle(JNIEnv *, jobject, jint gymIdx) {
   return mobileStartGymBattle(gymIdx) ? JNI_TRUE : JNI_FALSE;
 }
-JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeCatchBattleFoe(JNIEnv *, jobject) {
-  return mobileCatchBattleFoe() ? JNI_TRUE : JNI_FALSE;
+JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeCatchBattleFoe(JNIEnv *, jobject, jint ballKind) {
+  return mobileCatchBattleFoe(ballKind) ? JNI_TRUE : JNI_FALSE;
 }
 JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeBattleAction(JNIEnv *, jobject, jint act) {
   mobileBattleAction(act);
@@ -214,18 +214,18 @@ JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativ
 }
 
 JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetPetState(JNIEnv *env, jobject) {
-  int32_t buf[62];
+  int32_t buf[66];
   mobileFillPetState(buf);
-  jintArray arr = env->NewIntArray(62);
-  if (arr) env->SetIntArrayRegion(arr, 0, 62, buf);
+  jintArray arr = env->NewIntArray(66);
+  if (arr) env->SetIntArrayRegion(arr, 0, 66, buf);
   return arr;
 }
 
 JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetBattleState(JNIEnv *env, jobject) {
-  int32_t buf[26];
+  int32_t buf[30];
   mobileFillBattleState(buf);
-  jintArray arr = env->NewIntArray(26);
-  if (arr) env->SetIntArrayRegion(arr, 0, 26, buf);
+  jintArray arr = env->NewIntArray(30);
+  if (arr) env->SetIntArrayRegion(arr, 0, 30, buf);
   return arr;
 }
 

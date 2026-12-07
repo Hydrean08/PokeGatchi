@@ -67,7 +67,8 @@ struct BattleState {
   bool isOpen() const { return phase != B_INACTIVE; }
   void start(const Pet &pet, uint32_t nowMs);
   void startGym(const Pet &pet, int8_t gymIdx, uint32_t nowMs);
-  bool tryCatchFoe(Pet &pet);
+  uint8_t catchChancePct(const Pet &pet, uint8_t ballKind) const;
+  bool tryCatchFoe(Pet &pet, uint8_t ballKind = 0);
   void chooseAction(BattleAction act, Pet &pet, uint32_t nowMs);
   void update(Pet &pet, uint32_t nowMs);
   void close();

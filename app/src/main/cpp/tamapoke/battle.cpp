@@ -3,6 +3,7 @@
 #include "audio.h"
 #include "dex.h"
 #include "pet.h"
+#include "rtcbat.h"
 #include "sdmon_asset_wear.h"
 #include "types_gen1.h"
 
@@ -59,8 +60,43 @@ uint16_t calcMaxHp(int16_t speciesId, uint16_t level) {
   return static_cast<uint16_t>(28U + (d.bHp * 3U) / 4U + level * 2U);
 }
 
-int16_t pickFoeSpecies(uint16_t playerLevel, bool isBoss, int16_t avoidDex) {
+static uint8_t wildTimePhase(const Pet &pet) {
+  uint32_t ep = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
+  if (ep == 0) return 0;
+  if (pet.hasFreshWeather(ep)) {
+    uint16_t m = static_cast<uint16_t>((ep / 60U) % 1440U);
+    if (m < pet.sunriseMin || m >= pet.sunsetMin + 45U) return 2;
+    if (m < pet.sunriseMin + 75U || m >= pet.sunsetMin - 15U) return 1;
+    return 0;
+  }
+  uint16_t h = static_cast<uint16_t>((ep / 3600U) % 24U);
+  if (h < 6 || h >= 19) return 2;
+  if (h < 8 || h >= 17) return 1;
+  return 0;
+}
+
+static bool hasAnyType(TypePair tp, uint8_t t1, uint8_t t2 = 255, uint8_t t3 = 255, uint8_t t4 = 255) {
+  return tp.t1 == t1 || tp.t2 == t1 || tp.t1 == t2 || tp.t2 == t2 ||
+         tp.t1 == t3 || tp.t2 == t3 || tp.t1 == t4 || tp.t2 == t4;
+}
+
+static bool matchesSpawnFlavor(TypePair tp, uint8_t phase, uint8_t wKind) {
+  bool timeMatch = (phase == 2) ? hasAnyType(tp, T_GHOST, T_DARK, T_POISON, T_PSYCHIC)
+                 : (phase == 1) ? hasAnyType(tp, T_FIRE, T_DRAGON, T_FAIRY, T_PSYCHIC)
+                 : hasAnyType(tp, T_GRASS, T_BUG, T_FLYING, T_NORMAL) || hasAnyType(tp, T_ROCK, T_WATER, T_GROUND);
+  bool wthMatch = false;
+  if (wKind == WTH_CLEAR) wthMatch = hasAnyType(tp, T_FIRE, T_GRASS, T_GROUND, T_NORMAL);
+  else if (wKind == WTH_CLOUDY) wthMatch = hasAnyType(tp, T_FAIRY, T_FIGHTING, T_POISON, T_NORMAL);
+  else if (wKind == WTH_RAIN) wthMatch = hasAnyType(tp, T_WATER, T_GRASS, T_BUG);
+  else if (wKind == WTH_SNOW) wthMatch = hasAnyType(tp, T_ICE, T_STEEL);
+  else if (wKind == WTH_FOG) wthMatch = hasAnyType(tp, T_GHOST, T_PSYCHIC, T_DARK);
+  else if (wKind == WTH_STORM) wthMatch = hasAnyType(tp, T_ELECTRIC, T_WATER, T_DRAGON);
+  return timeMatch || wthMatch;
+}
+
+int16_t pickFoeSpecies(const Pet &pet, bool isBoss, int16_t avoidDex) {
   uint8_t mask = wearInstalledRegionsMask();
+  uint16_t playerLevel = pet.level();
   if (isBoss) {
     constexpr int count = static_cast<int>(sizeof(BOSS_POOL) / sizeof(BOSS_POOL[0]));
     for (int t = 0; t < 16; t++) {
@@ -69,14 +105,25 @@ int16_t pickFoeSpecies(uint16_t playerLevel, bool isBoss, int16_t avoidDex) {
     }
     return BOSS_POOL[random(16)];
   }
+  uint8_t phase = wildTimePhase(pet);
+  uint32_t ep = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
+  uint8_t wKind = pet.hasFreshWeather(ep) ? pet.weatherKind : WTH_NONE;
+  bool allowNocturnal = (phase == 2 || wKind == WTH_FOG);
+  bool preferBoosted = (random(100) < 70);
   int16_t maxDex = (mask & 4) ? 386 : ((mask & 2) ? 251 : 151);
-  for (int tries = 0; tries < 32; tries++) {
-    int16_t dex = static_cast<int16_t>(1 + random(maxDex));
-    if (!regionAllowedForMask(dex, mask) || dex == avoidDex) continue;
-    const DexEntry &d = DEX_TBL[dex];
-    if (d.rarity == R_LEGENDARIO && playerLevel < 25) continue;
-    if (playerLevel < 14 && d.evolvesTo == 0 && d.bAtk + d.bDef + d.bHp > 210) continue;
-    return dex;
+
+  for (int pass = 0; pass < 3; pass++) {
+    for (int tries = 0; tries < 36; tries++) {
+      int16_t dex = static_cast<int16_t>(1 + random(maxDex));
+      if (!regionAllowedForMask(dex, mask) || dex == avoidDex) continue;
+      const DexEntry &d = DEX_TBL[dex];
+      if (d.rarity == R_LEGENDARIO && playerLevel < 25) continue;
+      if (playerLevel < 14 && d.evolvesTo == 0 && d.bAtk + d.bDef + d.bHp > 210) continue;
+      TypePair tp = dexTypes(dex);
+      if (pass < 2 && !allowNocturnal && hasAnyType(tp, T_GHOST, T_DARK)) continue;
+      if (pass == 0 && preferBoosted && !matchesSpawnFlavor(tp, phase, wKind)) continue;
+      return dex;
+    }
   }
   return (avoidDex == 25) ? 133 : 25;
 }
@@ -134,7 +181,7 @@ void BattleState::start(const Pet &pet, uint32_t nowMs) {
   player.charges = 2;
   player.shiny = pet.shiny;
 
-  foe.speciesId = pickFoeSpecies(player.level, isBoss, player.speciesId);
+  foe.speciesId = pickFoeSpecies(pet, isBoss, player.speciesId);
   int lvlOffset = isBoss ? 2 : static_cast<int>(random(4)) - 2;
   int fLvl = static_cast<int>(player.level) + lvlOffset;
   foe.level = static_cast<uint16_t>(fLvl < 1 ? 1 : fLvl);
@@ -149,7 +196,7 @@ void BattleState::start(const Pet &pet, uint32_t nowMs) {
   foe.type1 = ft.t1;
   foe.type2 = ft.t2;
   foe.charges = 2;
-  foe.shiny = isBoss ? (random(10) == 0) : (random(64) == 0);
+  foe.shiny = isBoss ? (random(32) == 0) : (random(128) == 0);
 
   phase = B_INPUT;
   phaseUntil = nowMs;
@@ -201,8 +248,45 @@ void BattleState::startGym(const Pet &pet, int8_t gIdx, uint32_t nowMs) {
   std::snprintf(logLine, sizeof(logLine), "GYM %s sends %s!", gym.leader, dexName(foe.speciesId));
 }
 
-bool BattleState::tryCatchFoe(Pet &pet) {
-  if (phase != B_VICTORY || gymIndex >= 0 || !canCatch || caught) return false;
+uint8_t BattleState::catchChancePct(const Pet &pet, uint8_t ballKind) const {
+  if (gymIndex >= 0 || foe.speciesId < 1 || foe.speciesId > DEX_COUNT) return 0;
+  if (ballKind == BALL_SHINY) return foe.shiny ? 100 : 0;
+  const DexEntry &fd = DEX_TBL[foe.speciesId];
+  int base = 55;
+  if (fd.rarity == R_LEGENDARIO || isBoss) base = 5;
+  else if (fd.evolvesTo == 0) base = 12;
+  else if (fd.rarity == R_RARO || fd.rarity == R_EVO) base = 28;
+  int mult = (ballKind == BALL_ULTRA) ? 230 : (ballKind == BALL_GREAT ? 160 : 100);
+  int badgeCnt = 0;
+  for (int i = 0; i < 24; i++) if (pet.gymBadges & (1u << i)) badgeCnt++;
+  int pct = (base * mult) / 100 + std::min(5, badgeCnt / 4);
+  if (pct < 1) pct = 1;
+  if (pct > 90) pct = 90;
+  return static_cast<uint8_t>(pct);
+}
+
+bool BattleState::tryCatchFoe(Pet &pet, uint8_t ballKind) {
+  if (phase != B_VICTORY || gymIndex >= 0 || !canCatch || caught || ballKind >= BALL_COUNT) return false;
+  if (pet.boxUsed >= BOX_CAPACITY) { canCatch = false; return false; }
+  if (ballKind == BALL_SHINY && !foe.shiny) {
+    sfxPlay(SFX_DENY);
+    std::snprintf(logLine, sizeof(logLine), "Shiny Ball: Shinies only!");
+    return false;
+  }
+  static const char *const BNAMES[BALL_COUNT] = { "Poke", "Great", "Ultra", "Shiny" };
+  if (pet.balls[ballKind] == 0) {
+    sfxPlay(SFX_DENY);
+    std::snprintf(logLine, sizeof(logLine), "No %s Balls left!", BNAMES[ballKind]);
+    return false;
+  }
+  uint8_t pct = catchChancePct(pet, ballKind);
+  if (!pet.consumeBall(ballKind)) return false;
+  canCatch = false;
+  if (pct < 100 && random(100) >= pct) {
+    sfxPlay(SFX_DENY);
+    std::snprintf(logLine, sizeof(logLine), "%s broke free (%u%%)!", dexName(foe.speciesId), pct);
+    return false;
+  }
   BoxMon m;
   m.speciesId = foe.speciesId;
   m.ageMinutes = (foe.level > 1 ? static_cast<uint32_t>(foe.level - 1) : 0U) * MINUTES_PER_LEVEL;
@@ -212,10 +296,9 @@ bool BattleState::tryCatchFoe(Pet &pet) {
   m.bond = 5;
   m.shiny = foe.shiny ? 1 : 0;
   if (!pet.registerCaughtMon(m)) return false;
-  canCatch = false;
   caught = true;
   sfxPlay(SFX_MEDAL);
-  std::snprintf(logLine, sizeof(logLine), "Caught %s into Box!", dexName(foe.speciesId));
+  std::snprintf(logLine, sizeof(logLine), "Caught %s (%u%%)!", dexName(foe.speciesId), pct);
   return true;
 }
 

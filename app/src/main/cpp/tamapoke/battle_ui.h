@@ -56,6 +56,22 @@ static void drawBattleBtn(int x, int y, int w, int h, const char *label, uint16_
   printT(label);
 }
 
+static void drawBallBtn(int x, int y, int w, int h, const char *tag, uint8_t cnt, uint8_t pct, uint16_t bg, uint16_t fg) {
+  bool has = cnt > 0;
+  gfx->fillRoundRect(x, y, w, h, 10, has ? bg : UI_TRACK);
+  gfx->drawRoundRect(x, y, w, h, 10, UI_INK);
+  gfx->setTextColor(has ? fg : UI_INK);
+  char top[12], bot[8];
+  snprintf(top, sizeof(top), "%s:%u", tag, cnt);
+  snprintf(bot, sizeof(bot), "%u%%", pct);
+  setSize(2);
+  setCur(x + (w - textW(top, 2)) / 2, y + 6);
+  printT(top);
+  setSize(1);
+  setCur(x + (w - textW(bot, 1)) / 2, y + 29);
+  printT(bot);
+}
+
 static uint8_t battleSpriteAct(const PmdMon &m, bool atk, bool hurt) {
   if (atk && m.has(PMD_ATTACK)) return PMD_ATTACK;
   if (hurt && m.has(PMD_HURT)) return PMD_HURT;
@@ -136,9 +152,23 @@ void renderBattle() {
 
   if (battle.phase == B_VICTORY || battle.phase == B_DEFEAT) {
     if (battle.canCatch) {
-      drawBattleBtn(58 + UI_DX, 328, 110, 50, "CATCH", UI_BAR_WARN, UI_INK);
-      drawBattleBtn(178 + UI_DX, 328, 110, 50, "NEXT", UI_BAR_OK, UI_BG_DAY);
-      drawBattleBtn(298 + UI_DX, 328, 110, 50, "EXIT", UI_WHITE, UI_INK);
+      drawBallBtn(58 + UI_DX, 306, 110, 44, "PK", pet.balls[BALL_POKE],
+                  battle.catchChancePct(pet, BALL_POKE), UI_BAR_BAD, UI_BG_DAY);
+      drawBallBtn(176 + UI_DX, 306, 110, 44, "GR", pet.balls[BALL_GREAT],
+                  battle.catchChancePct(pet, BALL_GREAT), 0x4C98, UI_BG_DAY);
+      drawBallBtn(294 + UI_DX, 306, 110, 44, "UL", pet.balls[BALL_ULTRA],
+                  battle.catchChancePct(pet, BALL_ULTRA), UI_BAR_WARN, UI_INK);
+      if (battle.foe.shiny) {
+        char shLbl[12];
+        snprintf(shLbl, sizeof(shLbl), "SH:%u", pet.balls[BALL_SHINY]);
+        drawBattleBtn(68 + UI_DX, 356, 104, 42, shLbl,
+                      pet.balls[BALL_SHINY] ? 0xD28F : UI_TRACK, UI_BG_DAY);
+        drawBattleBtn(180 + UI_DX, 356, 104, 42, "NEXT", UI_BAR_OK, UI_BG_DAY);
+        drawBattleBtn(292 + UI_DX, 356, 104, 42, "EXIT", UI_WHITE, UI_INK);
+      } else {
+        drawBattleBtn(86 + UI_DX, 356, 140, 42, "NEXT", UI_BAR_OK, UI_BG_DAY);
+        drawBattleBtn(240 + UI_DX, 356, 140, 42, "EXIT", UI_WHITE, UI_INK);
+      }
     } else {
       drawBattleBtn(86 + UI_DX, 328, 140, 50, "NEXT", UI_BAR_OK, UI_BG_DAY);
       drawBattleBtn(240 + UI_DX, 328, 140, 50, "EXIT", UI_WHITE, UI_INK);
@@ -159,26 +189,33 @@ void renderBattle() {
 void battleTap(int16_t x, int16_t y) {
   if (!battle.isOpen()) return;
   if (battle.phase == B_VICTORY || battle.phase == B_DEFEAT) {
-    if (y >= 328 && y <= 378) {
-      if (battle.canCatch) {
-        if (x >= 58 + UI_DX && x <= 168 + UI_DX) { battle.tryCatchFoe(pet); return; }
-        if (x >= 178 + UI_DX && x <= 288 + UI_DX) {
-          if (pet.energy >= 10) startBattle(); else closeBattle();
-          return;
-        }
-        if (x >= 298 + UI_DX && x <= 408 + UI_DX) { closeBattle(); return; }
-      } else {
-        if (x >= 86 + UI_DX && x <= 226 + UI_DX) {
-          if (pet.energy >= 10) {
-            if (battle.gymIndex >= 0) startGymBattle((battle.gymIndex + 1) % KANTO_GYM_COUNT);
-            else startBattle();
-          } else {
-            closeBattle();
-          }
-          return;
-        }
-        if (x >= 240 + UI_DX && x <= 380 + UI_DX) { closeBattle(); return; }
+    if (battle.canCatch) {
+      if (y >= 306 && y <= 350) {
+        if (x >= 58 + UI_DX && x <= 168 + UI_DX) { battle.tryCatchFoe(pet, BALL_POKE); return; }
+        if (x >= 176 + UI_DX && x <= 286 + UI_DX) { battle.tryCatchFoe(pet, BALL_GREAT); return; }
+        if (x >= 294 + UI_DX && x <= 404 + UI_DX) { battle.tryCatchFoe(pet, BALL_ULTRA); return; }
       }
+      if (y >= 356 && y <= 398) {
+        if (battle.foe.shiny) {
+          if (x >= 68 + UI_DX && x <= 172 + UI_DX) { battle.tryCatchFoe(pet, BALL_SHINY); return; }
+          if (x >= 180 + UI_DX && x <= 284 + UI_DX) { if (pet.energy >= 10) startBattle(); else closeBattle(); return; }
+          if (x >= 292 + UI_DX && x <= 396 + UI_DX) { closeBattle(); return; }
+        } else {
+          if (x >= 86 + UI_DX && x <= 226 + UI_DX) { if (pet.energy >= 10) startBattle(); else closeBattle(); return; }
+          if (x >= 240 + UI_DX && x <= 380 + UI_DX) { closeBattle(); return; }
+        }
+      }
+    } else if (y >= 328 && y <= 378) {
+      if (x >= 86 + UI_DX && x <= 226 + UI_DX) {
+        if (pet.energy >= 10) {
+          if (battle.gymIndex >= 0) startGymBattle((battle.gymIndex + 1) % KANTO_GYM_COUNT);
+          else startBattle();
+        } else {
+          closeBattle();
+        }
+        return;
+      }
+      if (x >= 240 + UI_DX && x <= 380 + UI_DX) { closeBattle(); return; }
     }
     return;
   }

@@ -143,11 +143,38 @@ private fun BattleControls(
     if (battle.isFinished) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (battle.canCatch) {
-                Button(
-                    onClick = { TamaPokeEngine.catchBattleFoe(); onRefresh() },
-                    modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = TamaColors.AmberWarn),
-                ) { Text("CATCH ${battle.foeName} TO BOX", fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark) }
+                if (battle.foeShiny) {
+                    Button(
+                        onClick = { TamaPokeEngine.catchBattleFoe(3); onRefresh() },
+                        enabled = pet.shinyBalls > 0,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD4527E)),
+                    ) { Text("SHINY BALL x${pet.shinyBalls} (100% CATCH!)", fontWeight = FontWeight.ExtraBold, color = Color.White) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        Triple(0, "Poké x${pet.pokeBalls}", battle.pokeCatchPct to TamaColors.CrimsonBad),
+                        Triple(1, "Great x${pet.greatBalls}", battle.greatCatchPct to TamaColors.CobaltBlue),
+                        Triple(2, "Ultra x${pet.ultraBalls}", battle.ultraCatchPct to TamaColors.AmberWarn),
+                    ).forEach { (kind, lbl, pctColor) ->
+                        val cnt = when (kind) { 0 -> pet.pokeBalls; 1 -> pet.greatBalls; else -> pet.ultraBalls }
+                        val fg = if (kind == 2) TamaColors.InkDark else Color.White
+                        Button(
+                            onClick = { TamaPokeEngine.catchBattleFoe(kind); onRefresh() },
+                            enabled = cnt > 0,
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = pctColor.second),
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = fg)
+                                Text("${pctColor.first}%", fontSize = 10.sp, color = fg)
+                            }
+                        }
+                    }
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
@@ -269,6 +296,10 @@ private fun BattleLobby(
                     }
                     Text(lbl, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                 }
+                Text(
+                    "Balls — Poké: ${pet.pokeBalls}/15  •  Great: ${pet.greatBalls}/10  •  Ultra: ${pet.ultraBalls}/5  •  Shiny: ${pet.shinyBalls}/3",
+                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TamaColors.InkMuted,
+                )
             }
         }
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
