@@ -18,6 +18,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -42,12 +43,17 @@ fun SettingsScreen(
     watchStatus: String,
     syncMessage: String,
     updateState: AppUpdateState,
+    watchInstalledVer: String,
+    watchUpdateStatus: String,
+    watchPushBusy: Boolean,
+    watchPushProgress: Float?,
     onToggleSteps: (Boolean) -> Unit,
     onToggleNotifs: (Boolean) -> Unit,
     onCheckWatch: () -> Unit,
     onSyncNow: () -> Unit,
     onCheckUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
+    onPushWatchUpdate: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     Column(
@@ -173,6 +179,31 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = TamaColors.EmeraldOk),
                     ) { Text(if (updateState.phase == UpdatePhase.DOWNLOADING) "Downloading…" else "Update", fontWeight = FontWeight.Bold) }
+                }
+                HorizontalDivider(color = TamaColors.TrackBeige)
+                Text("Watch Update (experimental)", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TamaColors.InkDark)
+                if (watchInstalledVer.isNotEmpty()) {
+                    Text(watchInstalledVer, fontSize = 12.sp, color = TamaColors.InkMuted)
+                }
+                if (watchUpdateStatus.isNotEmpty()) {
+                    val wCol = if (watchUpdateStatus.contains("blocked", true) || watchUpdateStatus.contains("error", true) || watchUpdateStatus.contains("failed", true)) TamaColors.CrimsonBad else TamaColors.CobaltBlue
+                    Text(watchUpdateStatus, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = wCol)
+                }
+                if (watchPushBusy) {
+                    val wp = watchPushProgress
+                    if (wp != null) {
+                        LinearProgressIndicator(progress = { wp.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = TamaColors.CobaltBlue, trackColor = TamaColors.TrackBeige)
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = TamaColors.CobaltBlue, trackColor = TamaColors.TrackBeige)
+                    }
+                }
+                Button(
+                    onClick = onPushWatchUpdate,
+                    enabled = !watchPushBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = TamaColors.CobaltBlue),
+                ) {
+                    Text(if (watchPushBusy) "Sending to Watch…" else "Push Latest Update to Watch", fontWeight = FontWeight.Bold)
                 }
             }
         }

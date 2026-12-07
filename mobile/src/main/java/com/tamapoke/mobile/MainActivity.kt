@@ -37,6 +37,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import com.google.android.gms.wearable.MessageClient
+import com.google.android.gms.wearable.Wearable
 import com.tamapoke.mobile.engine.BattleSnapshot
 import com.tamapoke.mobile.engine.PetSnapshot
 import com.tamapoke.mobile.engine.TamaPokeEngine
@@ -53,6 +55,7 @@ import com.tamapoke.mobile.platform.PhoneWearSyncClient
 import com.tamapoke.mobile.platform.StepTracker
 import com.tamapoke.mobile.platform.TamaPokeWidgetProvider
 import com.tamapoke.mobile.platform.UpdatePhase
+import com.tamapoke.mobile.platform.WatchUpdatePusher
 import com.tamapoke.mobile.platform.WidgetStateStore
 import com.tamapoke.mobile.ui.screens.BattleScreen
 import com.tamapoke.mobile.ui.screens.HomeScreen
@@ -75,6 +78,10 @@ class MainActivity : ComponentActivity() {
     private var syncMessage by mutableStateOf("")
     private var updateState by mutableStateOf(AppUpdateState())
     private var showInstallPermDialog by mutableStateOf(false)
+    private var watchInstalledVer by mutableStateOf("")
+    private var watchUpdateStatus by mutableStateOf("")
+    private var watchPushBusy by mutableStateOf(false)
+    private var watchPushProgress by mutableStateOf<Float?>(null)
     private var activeSprite by mutableStateOf<Bitmap?>(null)
     private var foeSprite by mutableStateOf<Bitmap?>(null)
     private var selectedTab by mutableIntStateOf(0)
@@ -85,6 +92,30 @@ class MainActivity : ComponentActivity() {
             TamaPokeEngine.reloadFromDisk()
             syncMessage = "Synced latest progress from Watch"
             refreshSnapshot()
+        }
+    }
+
+    private val wearMsgListener = MessageClient.OnMessageReceivedListener { event ->
+        runOnUiThread {
+            when (event.path) {
+                WatchUpdatePusher.PATH_VERSION_RES -> {
+                    val raw = String(event.data, Charsets.UTF_8).split("|")
+                    if (raw.size >= 2) watchInstalledVer = "Installed on watch: ${raw[0]} (${raw[1]})"
+                }
+                WatchUpdatePusher.PATH_UPDATE_STATUS -> {
+                    val msg = String(event.data, Charsets.UTF_8)
+                    watchUpdateStatus = msg
+                    if (msg.contains("updated", true) || msg.contains("blocked", true) ||
+                        msg.contains("Confirm", true) || msg.contains("Allow", true) ||
+                        msg.contains("error", true) || msg.contains("failed", true) ||
+                        msg.contains("incomplete", true)
+                    ) {
+                        watchPushBusy = false
+                        watchPushProgress = null
+                        WatchUpdatePusher.requestWatchVersion(this)
+                    }
+                }
+            }
         }
     }
 
@@ -222,15 +253,23 @@ class MainActivity : ComponentActivity() {
                         watchStatus = watchStatus,
                         syncMessage = syncMessage,
                         updateState = updateState,
+                        watchInstalledVer = watchInstalledVer,
+                        watchUpdateStatus = watchUpdateStatus,
+                        watchPushBusy = watchPushBusy,
+                        watchPushProgress = watchPushProgress,
                         onToggleSteps = ::onToggleSteps,
                         onToggleNotifs = ::onToggleNotifs,
-                        onCheckWatch = { PhoneWearSyncClient.checkWatchStatus(this@MainActivity) { watchStatus = it } },
+                        onCheckWatch = {
+                            PhoneWearSyncClient.checkWatchStatus(this@MainActivity) { watchStatus = it }
+                            WatchUpdatePusher.requestWatchVersion(this@MainActivity)
+                        },
                         onSyncNow = {
                             syncMessage = "Syncing…"
                             PhoneWearSyncClient.syncNow(this@MainActivity) { syncMessage = it; refreshSnapshot() }
                         },
                         onCheckUpdate = ::checkAppUpdate,
                         onInstallUpdate = ::installAppUpdate,
+                        onPushWatchUpdate = ::pushUpdateToWatch,
                         onRefresh = { refreshSnapshot() },
                     )
                 }
@@ -277,6 +316,8 @@ class MainActivity : ComponentActivity() {
         val filter = IntentFilter(PhoneWearSyncClient.ACTION_SAVE_SYNCED)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(syncReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(syncReceiver, filter)
+        Wearable.getMessageClient(this).addListener(wearMsgListener)
+        WatchUpdatePusher.requestWatchVersion(this)
         PhoneWearSyncClient.checkWatchStatus(this) { watchStatus = it }
         PhoneWearSyncClient.pullLatest(this) { merged ->
             if (merged) runOnUiThread {
@@ -292,6 +333,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         stepTracker.stop()
+        Wearable.getMessageClient(this).removeListener(wearMsgListener)
         try { unregisterReceiver(syncReceiver) } catch (_: IllegalArgumentException) {}
         TamaPokeEngine.pause()
         refreshSnapshot()
@@ -460,6 +502,49 @@ class MainActivity : ComponentActivity() {
             onProgress = { frac -> updateState = updateState.copy(phase = UpdatePhase.DOWNLOADING, progress = frac) },
             onLaunched = { updateState = updateState.copy(phase = UpdatePhase.INSTALLING, progress = 1f) },
             onError = { msg -> updateState = updateState.copy(phase = UpdatePhase.ERROR, error = msg) },
+        )
+    }
+
+    private fun pushUpdateToWatch() {
+        if (watchPushBusy) return
+        val existingUrl = updateState.watchDownloadUrl
+        if (!existingUrl.isNullOrEmpty()) {
+            startWatchApkPush(existingUrl)
+            return
+        }
+        watchPushBusy = true
+        watchPushProgress = null
+        watchUpdateStatus = "Checking latest Watch APK release…"
+        AppUpdater.checkForUpdate(this) { st ->
+            updateState = st
+            val url = st.watchDownloadUrl
+            if (url.isNullOrEmpty()) {
+                watchPushBusy = false
+                watchUpdateStatus = st.error ?: "No Watch APK in latest release"
+            } else {
+                startWatchApkPush(url)
+            }
+        }
+    }
+
+    private fun startWatchApkPush(url: String) {
+        watchPushBusy = true
+        watchPushProgress = null
+        watchUpdateStatus = "Downloading Watch APK on phone…"
+        AppUpdater.downloadWatchApk(
+            context = this,
+            url = url,
+            onProgress = { frac -> watchPushProgress = frac },
+            onReady = { file ->
+                watchPushProgress = null
+                WatchUpdatePusher.pushApkToWatch(
+                    context = this,
+                    apkFile = file,
+                    onStatus = { msg -> watchUpdateStatus = msg },
+                    onError = { msg -> watchPushBusy = false; watchUpdateStatus = msg },
+                )
+            },
+            onError = { msg -> watchPushBusy = false; watchPushProgress = null; watchUpdateStatus = msg },
         )
     }
 

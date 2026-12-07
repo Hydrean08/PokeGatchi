@@ -32,6 +32,8 @@ data class AppUpdateState(
     val latestTag: String? = null,
     val latestApkName: String? = null,
     val downloadUrl: String? = null,
+    val watchApkName: String? = null,
+    val watchDownloadUrl: String? = null,
     val progress: Float? = null,
     val error: String? = null,
 ) {
@@ -102,12 +104,17 @@ object AppUpdater {
                 val tag = json.optString("tag_name", "")
                 val assets = json.optJSONArray("assets")
                 var apkName: String? = null; var apkUrl: String? = null
+                var wearName: String? = null; var wearUrl: String? = null
                 if (assets != null) {
                     for (i in 0 until assets.length()) {
                         val a = assets.optJSONObject(i) ?: continue
                         val n = a.optString("name", "")
-                        if (n.contains("phone", ignoreCase = true) && n.endsWith(".apk", ignoreCase = true)) {
-                            apkName = n; apkUrl = a.optString("browser_download_url", ""); break
+                        if (!n.endsWith(".apk", ignoreCase = true)) continue
+                        val u = a.optString("browser_download_url", "")
+                        if (apkName == null && n.contains("phone", ignoreCase = true)) {
+                            apkName = n; apkUrl = u
+                        } else if (wearName == null && n.contains("wear", ignoreCase = true)) {
+                            wearName = n; wearUrl = u
                         }
                     }
                 }
@@ -115,7 +122,7 @@ object AppUpdater {
                     throw IllegalStateException("No Phone APK in latest release")
                 }
                 val phase = if (isNewerRelease(instVer, apkName, tag)) UpdatePhase.AVAILABLE else UpdatePhase.UP_TO_DATE
-                val st = AppUpdateState(phase, instVer, instCode, tag, apkName, apkUrl)
+                val st = AppUpdateState(phase, instVer, instCode, tag, apkName, apkUrl, wearName, wearUrl)
                 mainHandler.post { onResult(st) }
             } catch (e: Exception) {
                 val st = AppUpdateState(UpdatePhase.ERROR, instVer, instCode, error = e.message ?: "network error")
@@ -152,9 +159,13 @@ object AppUpdater {
         error("Too many redirects")
     }
 
-    fun downloadAndInstall(
-        context: Context, url: String,
-        onProgress: (Float?) -> Unit, onLaunched: () -> Unit, onError: (String) -> Unit,
+    private fun downloadToFile(
+        context: Context,
+        url: String,
+        fileName: String,
+        onProgress: (Float?) -> Unit,
+        onComplete: (File) -> Unit,
+        onError: (String) -> Unit,
     ) {
         if (inFlight) { onError("Download already in progress"); return }
         inFlight = true
@@ -163,7 +174,7 @@ object AppUpdater {
             var target: File? = null
             try {
                 val dir = File(appCtx.cacheDir, "updates").apply { mkdirs() }
-                target = File(dir, "pokegatchi-update.apk").also { if (it.exists()) it.delete() }
+                target = File(dir, fileName).also { if (it.exists()) it.delete() }
                 val conn = openStreamWithRedirects(url)
                 val total = conn.contentLengthLong
                 conn.inputStream.use { input ->
@@ -184,13 +195,7 @@ object AppUpdater {
                 }
                 conn.disconnect()
                 if (target.length() <= 0L) error("Downloaded file is empty")
-                val uri = FileProvider.getUriForFile(appCtx, "${appCtx.packageName}.fileprovider", target)
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, APK_MIME)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(intent)
-                mainHandler.post(onLaunched)
+                onComplete(target)
             } catch (e: Exception) {
                 try { target?.delete() } catch (_: Exception) {}
                 mainHandler.post { onError(e.message ?: "download failed") }
@@ -198,6 +203,43 @@ object AppUpdater {
                 inFlight = false
             }
         }
+    }
+
+    fun downloadAndInstall(
+        context: Context, url: String,
+        onProgress: (Float?) -> Unit, onLaunched: () -> Unit, onError: (String) -> Unit,
+    ) {
+        val appCtx = context.applicationContext
+        downloadToFile(
+            context = context,
+            url = url,
+            fileName = "pokegatchi-update.apk",
+            onProgress = onProgress,
+            onComplete = { target ->
+                val uri = FileProvider.getUriForFile(appCtx, "${appCtx.packageName}.fileprovider", target)
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, APK_MIME)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                mainHandler.post(onLaunched)
+            },
+            onError = onError,
+        )
+    }
+
+    fun downloadWatchApk(
+        context: Context, url: String,
+        onProgress: (Float?) -> Unit, onReady: (File) -> Unit, onError: (String) -> Unit,
+    ) {
+        downloadToFile(
+            context = context,
+            url = url,
+            fileName = "pokegatchi-watch-update.apk",
+            onProgress = onProgress,
+            onComplete = { file -> mainHandler.post { onReady(file) } },
+            onError = onError,
+        )
     }
 
     fun notifyUpdateAvailable(context: Context, state: AppUpdateState) {
