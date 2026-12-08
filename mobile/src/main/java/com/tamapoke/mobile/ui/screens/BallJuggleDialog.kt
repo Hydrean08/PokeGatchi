@@ -166,7 +166,10 @@ fun BallJuggleDialog(pet: PetSnapshot, onResult: (Int) -> Unit, onDismiss: () ->
                         Text("Score: $score", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
                         Text(if (isNewHi) "NEW RECORD!" else "Record: ${maxOf(score, pet.gameHi)}", fontWeight = FontWeight.Bold,
                             color = if (isNewHi) TamaColors.AmberWarn else TamaColors.InkMuted)
-                        Text(if (score >= 10) "Great! +Joy & +SPD training!" else "+Joy & +SPD training!", fontSize = 13.sp, color = TamaColors.CobaltBlue)
+                        val speGain = minOf(100 - pet.trSpe, minOf(255, score) / 5)
+                        val speEnd = minOf(100, pet.trSpe + speGain)
+                        val speTxt = if (pet.trSpe >= 100) "+Joy! (SPD EVs MAX)" else "+Joy • +$speGain SPD EV ($speEnd/100)"
+                        Text(speTxt, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TamaColors.CobaltBlue)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { score = 0; misses = 0; gameOver = false; isNewHi = false; petX = CX; hitTimeMs = 0L; gameKey++ },
                                 colors = ButtonDefaults.buttonColors(containerColor = TamaColors.EmeraldOk)) { Text("Again") }

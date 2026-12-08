@@ -59,6 +59,15 @@ enum BallKind : uint8_t {
 };
 static constexpr uint8_t BALL_CAPS[BALL_COUNT] = { 15, 10, 5, 3 };
 
+enum VitaminKind : uint8_t {
+  VIT_PROTEIN = 0,
+  VIT_IRON = 1,
+  VIT_CARBOS = 2,
+  VIT_RARECANDY = 3,
+  VIT_COUNT = 4,
+};
+static constexpr uint8_t VIT_CAPS[VIT_COUNT] = { 10, 10, 10, 5 };
+
 // milisegundos que faltan hasta `deadline` (0 si ya paso, o si deadline==0:
 // "temporizador inactivo"). Todos los temporizadores del juego (dialogos,
 // animaciones) se guardan como un instante absoluto "deadline = millis() +
@@ -156,6 +165,7 @@ public:
   uint32_t trainerMedals = 0;
   uint16_t catchCount = 0;
   uint8_t balls[BALL_COUNT] = { 5, 2, 1, 1 };
+  uint8_t vitamins[VIT_COUNT] = { 1, 1, 1, 0 };
   uint8_t weatherKind = WTH_NONE;
   int16_t weatherTempF = 70;
   uint16_t sunriseMin = 360;
@@ -187,6 +197,8 @@ public:
   bool registerCaughtMon(const BoxMon &mon);
   void addBalls(uint8_t kind, uint8_t count);
   bool consumeBall(uint8_t kind);
+  void addVitamins(uint8_t kind, uint8_t count);
+  bool useVitamin(uint8_t kind);
   void awardGymBadge(int8_t gymIdx);
   void checkTrainerMedals();
   void setWeather(uint8_t kind, int16_t tempF, uint16_t sunriseM, uint16_t sunsetM, uint32_t epochSec);

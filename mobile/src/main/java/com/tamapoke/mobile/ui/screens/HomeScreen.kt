@@ -237,12 +237,14 @@ private fun CompanionDetailsCard(pet: PetSnapshot, onOpenBox: () -> Unit, onOpen
                 Text("Partner Profile", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TamaColors.InkDark)
                 if (detail != null) TypePairRow(detail.type1, detail.type2)
             }
+            val lvClamped = pet.level.coerceIn(1, 100)
+            val statCap = maxOf(60, lvClamped * 3)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatMeter("ATK", pet.atkStat, 260, TamaColors.CrimsonBad, Modifier.weight(1f))
-                StatMeter("DEF", pet.defStat, 260, TamaColors.CobaltBlue, Modifier.weight(1f))
+                StatMeter("ATK", pet.atkStat, statCap, TamaColors.CrimsonBad, Modifier.weight(1f))
+                StatMeter("DEF", pet.defStat, statCap, TamaColors.CobaltBlue, Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatMeter("SPD", pet.speStat, 260, TamaColors.AmberWarn, Modifier.weight(1f))
+                StatMeter("SPD", pet.speStat, statCap, TamaColors.AmberWarn, Modifier.weight(1f))
                 StatMeter("WGT", pet.weight, 100, Color(0xFFB39860), Modifier.weight(1f))
             }
             val intoLvl = pet.ageMinutes % 60
@@ -286,8 +288,13 @@ private fun CompanionDetailsCard(pet: PetSnapshot, onOpenBox: () -> Unit, onOpen
                     )
                 }
             }
+            fun fmtEv(label: String, tr: Int): String {
+                val live = ((tr.coerceIn(0, 100) * 63 / 100) * lvClamped) / 100
+                val tag = if (tr >= 100) "MAX" else "$tr/100"
+                return "$label $tag (+$live)"
+            }
             Text(
-                "Training Bonus: +${pet.trAtk} ATK  •  +${pet.trDef} DEF  •  +${pet.trSpe} SPD",
+                "Training EVs: ${fmtEv("ATK", pet.trAtk)} • ${fmtEv("DEF", pet.trDef)} • ${fmtEv("SPD", pet.trSpe)}",
                 fontSize = 12.sp, color = TamaColors.InkMuted,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

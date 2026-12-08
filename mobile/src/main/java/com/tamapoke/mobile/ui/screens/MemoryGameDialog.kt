@@ -114,8 +114,11 @@ fun MemoryGameDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(if (clearedAll) "Board Cleared!" else "Time's Up!", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
+                        val defGain = minOf(100 - pet.trDef, pairsCount + if (clearedAll) 2 else 0)
+                        val defEnd = minOf(100, pet.trDef + defGain)
+                        val defTxt = if (pet.trDef >= 100) "DEF EVs MAX (100/100)" else "+$defGain DEF EV ($defEnd/100)"
                         Text(
-                            "Matched $pairsCount / 6 pairs  •  +${10 + pairsCount * 3 + if (clearedAll) 8 else 0} Joy",
+                            "Matched $pairsCount / 6 pairs  •  +${10 + pairsCount * 3 + if (clearedAll) 8 else 0} Joy • $defTxt",
                             fontSize = 13.sp, color = TamaColors.EmeraldOk, fontWeight = FontWeight.Bold,
                         )
                         Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = TamaColors.CobaltBlue)) {

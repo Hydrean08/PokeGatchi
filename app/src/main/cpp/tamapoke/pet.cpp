@@ -369,7 +369,10 @@ void Pet::registerCare() {
   if (streak > bestStreak) bestStreak = streak;
   bond = clamp100(bond + 4);
   addBalls(BALL_POKE, 2);
-  if (streak > 0 && streak % 7 == 0) addBalls(BALL_SHINY, 1);
+  if (streak > 0 && streak % 7 == 0) {
+    addBalls(BALL_SHINY, 1);
+    addVitamins(VIT_RARECANDY, 1);
+  }
   uint16_t ms = (streak >= 100) ? 100 : (streak >= 30) ? 30
               : (streak >= 7)   ? 7   : (streak >= 3)  ? 3 : 0;
   if (ms > lastMilestone) {
@@ -653,6 +656,44 @@ bool Pet::consumeBall(uint8_t kind) {
   return true;
 }
 
+void Pet::addVitamins(uint8_t kind, uint8_t count) {
+  if (kind >= VIT_COUNT || count == 0) return;
+  uint16_t next = static_cast<uint16_t>(vitamins[kind]) + count;
+  vitamins[kind] = next > VIT_CAPS[kind] ? VIT_CAPS[kind] : static_cast<uint8_t>(next);
+}
+
+bool Pet::useVitamin(uint8_t kind) {
+  if (ceremony != CER_NONE || isEgg() || sleeping || kind >= VIT_COUNT || vitamins[kind] == 0) return false;
+  if (kind == VIT_PROTEIN) {
+    if (trAtk >= 100) return false;
+    trAtk = (trAtk + 10 > 100) ? 100 : static_cast<uint8_t>(trAtk + 10);
+    addBond(2);
+    sfxPlay(SFX_EAT);
+  } else if (kind == VIT_IRON) {
+    if (trDef >= 100) return false;
+    trDef = (trDef + 10 > 100) ? 100 : static_cast<uint8_t>(trDef + 10);
+    addBond(2);
+    sfxPlay(SFX_EAT);
+  } else if (kind == VIT_CARBOS) {
+    if (trSpe >= 100) return false;
+    trSpe = (trSpe + 10 > 100) ? 100 : static_cast<uint8_t>(trSpe + 10);
+    addBond(2);
+    sfxPlay(SFX_EAT);
+  } else {
+    if (level() >= 999) return false;
+    ageMinutes += MINUTES_PER_LEVEL;
+    addBond(3);
+    checkMedals();
+    sfxPlay(SFX_LEVEL);
+  }
+  vitamins[kind]--;
+  eatUntil = millis() + EAT_ANIM_MS;
+  heartUntil = millis() + HEART_MS;
+  registerCare();
+  save();
+  return true;
+}
+
 void Pet::awardGymBadge(int8_t gymIdx) {
   if (gymIdx < 0 || gymIdx >= 24) return;
   uint32_t bit = (1u << gymIdx);
@@ -660,10 +701,13 @@ void Pet::awardGymBadge(int8_t gymIdx) {
   gymBadges |= bit;
   if (firstWin) {
     addBalls(BALL_ULTRA, 2);
+    addVitamins(VIT_RARECANDY, 1);
+    addVitamins(static_cast<uint8_t>(gymIdx % 3), 1);
     uint32_t regMask = 0xFFu << ((gymIdx / 8) * 8);
     if ((gymBadges & regMask) == regMask) addBalls(BALL_SHINY, 1);
   } else {
     addBalls(BALL_GREAT, 1);
+    addVitamins(static_cast<uint8_t>(gymIdx % 3), 1);
   }
   if (trAtk < 100) trAtk++;
   if (trDef < 100) trDef++;
@@ -856,6 +900,8 @@ void Pet::memoryGameResult(uint8_t pairsMatched, bool cleared) {
   if (ceremony != CER_NONE || isEgg() || sleeping) return;
   uint8_t matched = pairsMatched > 6 ? 6 : pairsMatched;
   uint16_t score = static_cast<uint16_t>(matched) * 10U + (cleared ? 40U : 0U);
+  uint16_t nextDef = static_cast<uint16_t>(trDef) + matched + (cleared ? 2U : 0U);
+  trDef = nextDef > 100U ? 100 : static_cast<uint8_t>(nextDef);
   energy = dropTo(energy, MEMORY_GAME_ENERGY_COST, 5);
   joy = clamp100(joy + 10 + matched * 3 + (cleared ? 8 : 0));
   if (cleared) heartUntil = millis() + HEART_MS;
@@ -905,6 +951,10 @@ void Pet::battleResult(bool won, bool isBoss) {
     uint16_t nextDef = static_cast<uint16_t>(trDef) + 1U;
     trAtk = nextAtk > 100U ? 100 : static_cast<uint8_t>(nextAtk);
     trDef = nextDef > 100U ? 100 : static_cast<uint8_t>(nextDef);
+    if (isBoss) {
+      addVitamins(static_cast<uint8_t>((battleWins / 5U) % 3U), 1);
+      if (battleStreak % 10U == 0) addVitamins(VIT_RARECANDY, 1);
+    }
     heartUntil = millis() + HEART_MS;
     addBond(isBoss ? 4 : 2);
   } else {
@@ -996,6 +1046,8 @@ void Pet::addSteps(uint32_t delta) {
     if (stepsToday >= g.req && !(stepGoalMask & g.bit)) {
       stepGoalMask |= g.bit;
       addBalls(static_cast<uint8_t>(gi), 1);
+      if (g.bit == STEP_GOAL_2K) addVitamins(VIT_CARBOS, 1);
+      if (g.bit == STEP_GOAL_5K) addVitamins(VIT_RARECANDY, 1);
       if (!isEgg()) {
         joy = clamp100(joy + g.joy);
         addBond(g.bond);
@@ -1117,6 +1169,7 @@ void Pet::save() {
   prefs.putUInt("tmed", trainerMedals);
   prefs.putUShort("ctch", catchCount);
   prefs.putBytes("balls", balls, sizeof(balls));
+  prefs.putBytes("vits", vitamins, sizeof(vitamins));
   prefs.putUChar("wthk", weatherKind);
   prefs.putShort("wtht", weatherTempF);
   prefs.putUShort("wsr", sunriseMin);
@@ -1209,6 +1262,15 @@ void Pet::load() {
     }
   } else {
     balls[BALL_POKE] = 5; balls[BALL_GREAT] = 2; balls[BALL_ULTRA] = 1; balls[BALL_SHINY] = 1;
+  }
+  if (prefs.isKey("vits")) {
+    std::memset(vitamins, 0, sizeof(vitamins));
+    prefs.getBytes("vits", vitamins, sizeof(vitamins));
+    for (int i = 0; i < VIT_COUNT; i++) {
+      if (vitamins[i] > VIT_CAPS[i]) vitamins[i] = VIT_CAPS[i];
+    }
+  } else {
+    vitamins[VIT_PROTEIN] = 1; vitamins[VIT_IRON] = 1; vitamins[VIT_CARBOS] = 1; vitamins[VIT_RARECANDY] = 0;
   }
   weatherKind = prefs.getUChar("wthk", WTH_NONE);
   weatherTempF = prefs.getShort("wtht", 70);

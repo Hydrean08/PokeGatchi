@@ -1290,12 +1290,16 @@ void onTap(int16_t x, int16_t y) {
     confirmUntil = 0;
     return;
   }
-  if (feedMenuUntil) {       // selector de comida
-    if (timeLeft(feedMenuUntil) && y >= 288 && y <= 352 && x >= 101 + UI_DX && x < 365 + UI_DX) {
-      int item = (x - 101 - UI_DX) / 66;
-      if (item == 3) pet.feedCandy();
-      else pet.feedBerry(item);
-      sfxPlay(SFX_EAT);
+  if (feedMenuUntil) {       // selector de comida + vitaminas
+    if (timeLeft(feedMenuUntil) && y >= 234 && y <= 352 && x >= 101 + UI_DX && x < 365 + UI_DX) {
+      int col = (x - 101 - UI_DX) / 66;
+      if (y < 286) {
+        if (!pet.useVitamin(static_cast<uint8_t>(col))) sfxPlay(SFX_DENY);
+      } else if (y >= 288) {
+        if (col == 3) pet.feedCandy();
+        else pet.feedBerry(col);
+        sfxPlay(SFX_EAT);
+      }
     }
     feedMenuUntil = 0;
     return;
@@ -1931,8 +1935,22 @@ bool render() {
     if (!timeLeft(feedMenuUntil)) {
       feedMenuUntil = 0;
     } else {
-      gfx->fillRoundRect(101 + UI_DX, 288, 264, 64, 14, UI_WHITE);
-      gfx->drawRoundRect(101 + UI_DX, 288, 264, 64, 14, inkColor());
+      gfx->fillRoundRect(101 + UI_DX, 232, 264, 120, 14, UI_WHITE);
+      gfx->drawRoundRect(101 + UI_DX, 232, 264, 120, 14, inkColor());
+      static const char *const VTAGS[4] = { "PRO", "IRN", "CRB", "RCD" };
+      static const uint16_t VCOLS[4] = { UI_BAR_BAD, 0x4C98, UI_BAR_WARN, 0x7A93 };
+      for (int i = 0; i < 4; i++) {
+        int vx = 107 + UI_DX + i * 64;
+        bool has = pet.vitamins[i] > 0;
+        gfx->fillRoundRect(vx, 238, 58, 38, 8, has ? VCOLS[i] : UI_TRACK);
+        gfx->setTextColor(has ? (i == 2 ? UI_INK : UI_WHITE) : UI_INK);
+        char vl[10];
+        snprintf(vl, sizeof(vl), "%s:%u", VTAGS[i], pet.vitamins[i]);
+        setSize(1);
+        setCur(vx + (58 - textW(vl, 1)) / 2, 253);
+        printT(vl);
+      }
+      gfx->fillRect(111 + UI_DX, 282, 244, 2, UI_TRACK);
       drawMap(SPR_ICON_FOOD, 16, 110 + UI_DX, 296, 3, false);
       drawMap(SPR_ICON_BERRY_B, 16, 176 + UI_DX, 296, 3, false);
       drawMap(SPR_ICON_BERRY_G, 16, 242 + UI_DX, 296, 3, false);
@@ -2942,10 +2960,18 @@ void renderCardStats() {
   setCur(centerX(rec, 1), 84);
   printT(rec);
 
-  drawCardStat(118, T(S_STAT_ATK), pet.atkStat(), 260, UI_BAR_BAD);
-  drawCardStat(160, T(S_STAT_DEF), pet.defStat(), 260, 0x4C98);
-  drawCardStat(202, T(S_STAT_SPE), pet.speStat(), 260, UI_BAR_WARN);
+  uint16_t statCap = std::max<uint16_t>(60, std::min<uint16_t>(pet.level(), 100U) * 3U);
+  drawCardStat(118, T(S_STAT_ATK), pet.atkStat(), statCap, UI_BAR_BAD);
+  drawCardStat(160, T(S_STAT_DEF), pet.defStat(), statCap, 0x4C98);
+  drawCardStat(202, T(S_STAT_SPE), pet.speStat(), statCap, UI_BAR_WARN);
   drawCardStat(244, T(S_STAT_WGT), pet.weight, 100, 0xB3C8);
+
+  char evBuf[36];
+  snprintf(evBuf, sizeof(evBuf), "EV A:%u/100 D:%u/100 S:%u/100", pet.trAtk, pet.trDef, pet.trSpe);
+  gfx->setTextColor(UI_TRACK);
+  setSize(1);
+  setCur(centerX(evBuf, 1), 274);
+  printT(evBuf);
 
   gfx->fillRoundRect(54 + UI_DX, 298, 112, 44, 12, UI_BAR_BAD);
   gfx->setTextColor(UI_BG_DAY);

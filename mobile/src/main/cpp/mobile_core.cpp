@@ -161,6 +161,17 @@ void mobileFeedCandy() {
   wearPrefsFlush();
 }
 
+bool mobileUseVitamin(uint8_t kind) {
+  bool ok = gPet.useVitamin(kind);
+  if (ok) {
+    markLocalMutation();
+    wearPrefsFlush();
+  } else {
+    sfxPlay(SFX_DENY);
+  }
+  return ok;
+}
+
 void mobilePlayQuick() {
   gPet.play();
   markLocalMutation();
@@ -502,9 +513,9 @@ void mobileCloseBattle() {
   gFoePmd.unload();
 }
 
-void mobileFillPetState(int32_t out[66]) {
+void mobileFillPetState(int32_t out[70]) {
   if (!out) return;
-  std::memset(out, 0, 66 * sizeof(int32_t));
+  std::memset(out, 0, 70 * sizeof(int32_t));
   if (!gInit) return;
 
   out[0] = gPet.speciesId;
@@ -577,6 +588,10 @@ void mobileFillPetState(int32_t out[66]) {
   out[63] = gPet.balls[BALL_GREAT];
   out[64] = gPet.balls[BALL_ULTRA];
   out[65] = gPet.balls[BALL_SHINY];
+  out[66] = gPet.vitamins[VIT_PROTEIN];
+  out[67] = gPet.vitamins[VIT_IRON];
+  out[68] = gPet.vitamins[VIT_CARBOS];
+  out[69] = gPet.vitamins[VIT_RARECANDY];
 }
 
 void mobileFillBattleState(int32_t out[30]) {

@@ -113,7 +113,9 @@ fun PunchingBagDialog(
                         .background(TamaColors.CardWhite.copy(alpha = 0.94f)).border(2.dp, TamaColors.InkDark, RoundedCornerShape(18.dp)).padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("$hits Hits!", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
-                        Text("+$strGain ATK", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.CrimsonBad)
+                        val evEnd = minOf(100, pet.trAtk + strGain)
+                        val atkLabel = if (strGain > 0) "+$strGain ATK EV ($evEnd/100)" else "ATK EVs MAX (100/100)"
+                        Text(atkLabel, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.CrimsonBad)
                         Text(if (isNewHi) "NEW RECORD!" else "Record: ${maxOf(hits, pet.strHi)}", fontWeight = FontWeight.Bold,
                             color = if (isNewHi) TamaColors.AmberWarn else TamaColors.InkMuted)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

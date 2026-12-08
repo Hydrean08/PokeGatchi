@@ -11,8 +11,8 @@ android {
         applicationId = "com.pokegatchi.app"
         minSdk = 30
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.23.2"
+        versionCode = 17
+        versionName = "1.23.3"
 
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")

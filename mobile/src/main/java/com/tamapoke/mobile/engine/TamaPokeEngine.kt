@@ -116,6 +116,7 @@ object TamaPokeEngine {
     fun eggTap() = nativeEggTap()
     fun feedBerry(color: Int) = nativeFeedBerry(color)
     fun feedCandy() = nativeFeedCandy()
+    fun useVitamin(kind: Int): Boolean = nativeUseVitamin(kind)
     fun playQuick() = nativePlayQuick()
     fun playBallResult(score: Int) = nativePlayBallResult(score)
     fun memoryGameResult(matched: Int, cleared: Boolean) = nativeMemoryGameResult(matched, cleared)
@@ -189,7 +190,7 @@ object TamaPokeEngine {
 
     fun readPetSnapshot(): PetSnapshot {
         val a = nativeGetPetState() ?: return PetSnapshot()
-        if (a.size < 66) return PetSnapshot()
+        if (a.size < 70) return PetSnapshot()
         val f = a[43]
         return PetSnapshot(
             speciesId = a[0], level = a[1], fullness = a[2], joy = a[3], energy = a[4],
@@ -206,6 +207,7 @@ object TamaPokeEngine {
             sunsetMin = a[57], weatherMood = a[58], holiday = a[59],
             eggRegion = a[60], installedRegionsMask = a[61],
             pokeBalls = a[62], greatBalls = a[63], ultraBalls = a[64], shinyBalls = a[65],
+            protein = a[66], iron = a[67], carbos = a[68], rareCandy = a[69],
             eggCracks = a[28], eggRarity = a[29], ceremony = a[30],
             awaitingStarter = a[31] != 0, isEgg = a[32] != 0, sleeping = a[33] != 0,
             shiny = a[34] != 0, eating = a[35] != 0, showHeart = a[36] != 0,
@@ -293,6 +295,7 @@ object TamaPokeEngine {
     private external fun nativeEggTap()
     private external fun nativeFeedBerry(color: Int)
     private external fun nativeFeedCandy()
+    private external fun nativeUseVitamin(kind: Int): Boolean
     private external fun nativePlayQuick()
     private external fun nativePlayBallResult(score: Int)
     private external fun nativeMemoryGameResult(matched: Int, cleared: Boolean)

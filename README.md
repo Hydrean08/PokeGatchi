@@ -63,9 +63,10 @@ After installing once on both your phone and watch:
 - **Evolution & 3-Day Farewell:** Once your Pokémon reaches its evolution level (`+ care slip-ups`) with all stats `≥ 40`, tap **EVOLVE!** (or **Keep form** to postpone). **Eevee** evolves across `Vaporeon`, `Jolteon`, `Flareon` (plus `Espeon` and `Umbreon` when Johto is installed), prioritizing unregistered forms. Final-form Pokémon aged **3+ days** can trigger a **Farewell** (sending them into your **Box**, blessing your next egg, and awarding `+1` Shiny Ball) — or choose **Stay together** to raise them indefinitely.
 
 ### 2. Minigames, Training & Step Goals
-- **Ball Juggle (`Play → Ball`):** Physics-based juggling minigame that burns Weight, boosts **Joy**, raises **Bond**, and trains **SPD** (`trSpe`).
-- **Memory Match (`Play → Match`):** 12-card (6-pair), 60-second Pokédex card-matching game boosting **Joy** and **Bond**.
-- **Punching Bag (`TRAIN`):** 10-second tap blitz that trains **ATK** (`trAtk`) and burns Weight. *(12 consecutive well-cared hours also grant `+1 DEF` automatically.)*
+- **Ball Juggle (`Play → Ball`):** Physics-based juggling minigame that burns Weight, boosts **Joy**, raises **Bond**, and trains **SPD EVs** (`+score/5`, max `100`).
+- **Memory Match (`Play → Match`):** 12-card (6-pair), 60-second Pokédex card-matching game that boosts **Joy**, raises **Bond**, and trains **DEF EVs** (`+pairs +2` on clear).
+- **Punching Bag (`TRAIN`):** 10-second tap blitz that trains **ATK EVs** (`+hits/4`, up to `+18`/session) and burns Weight. *(12 consecutive well-cared hours also grant `+1 DEF EV` automatically.)*
+- **Vitamins & Rare Candy (`Feed`):** Earnable stat boosters capped in your bag — **Protein** (`+10 ATK EV`, cap `10`), **Iron** (`+10 DEF EV`, cap `10`), **Carbos** (`+10 SPD EV`, cap `10`), and **Rare Candy** (`+1 Level`, cap `5`) — awarded from Gym wins, Boss streaks, 7-day care streaks, and `2K`/`5K` daily step goals. EVs (`0–100`) scale into live battle stats (`0–63` bonus at Lv.100).
 - **Step Counter & Daily Step Goals (`500` / `2K` / `5K`):** Uses `Sensor.TYPE_STEP_COUNTER` only when opened/foregrounded (zero background battery drain). Every **100 steps** cracks eggs (`300` hatches) or burns `-2` Weight, `+2` Joy, `+2m` age; every **500 steps** grants `+1 SPD` + `+1 Bond`. Crossing **500 / 2,000 / 5,000** daily steps unlocks milestone Joy, Bond, XP, and Poké/Great/Ultra Balls.
 
 ### 3. Battle Arena, 24 Gyms, Poké Balls & Wild Catching

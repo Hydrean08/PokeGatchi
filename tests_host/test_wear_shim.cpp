@@ -342,6 +342,8 @@ int main() {
     rSh[(25 - 1) >> 3] |= static_cast<uint8_t>(1u << ((25 - 1) & 7));
     rp.putBytes("dexreg", rDex, sizeof(rDex));
     rp.putBytes("dexsh", rSh, sizeof(rSh));
+    uint8_t rVits[4] = { 3, 2, 4, 1 };
+    rp.putBytes("vits", rVits, sizeof(rVits));
     rp.end();
   }
   wearPrefsMarkMutated(baseMut + 1000);
@@ -380,6 +382,9 @@ int main() {
     assert((mDex[(4 - 1) >> 3] & (1u << ((4 - 1) & 7))) != 0);
     assert((mDex[(25 - 1) >> 3] & (1u << ((25 - 1) & 7))) != 0);
     assert((mSh[(25 - 1) >> 3] & (1u << ((25 - 1) & 7))) != 0);
+    uint8_t mVits[4] = {};
+    assert(mp.getBytes("vits", mVits, sizeof(mVits)) == sizeof(mVits));
+    assert(mVits[0] == 3 && mVits[1] == 2 && mVits[2] == 4 && mVits[3] == 1);
     mp.end();
   }
   assert(wearPrefsGetMutatedMs() == baseMut + 1000);
@@ -525,6 +530,30 @@ int main() {
       gymSim.update(lowMaxTr, gNow);
     }
     assert(gymSim.phase == B_DEFEAT);
+
+    // Vitamins & Memory Match DEF EV training regressions
+    Pet vitMon;
+    vitMon.speciesId = 4;
+    vitMon.ageMinutes = 9U * MINUTES_PER_LEVEL;
+    vitMon.vitamins[VIT_PROTEIN] = 2;
+    vitMon.vitamins[VIT_IRON] = 1;
+    vitMon.vitamins[VIT_CARBOS] = 1;
+    vitMon.vitamins[VIT_RARECANDY] = 1;
+    vitMon.addVitamins(VIT_PROTEIN, 20);
+    assert(vitMon.vitamins[VIT_PROTEIN] == VIT_CAPS[VIT_PROTEIN]);
+    assert(vitMon.useVitamin(VIT_PROTEIN) && vitMon.trAtk == 10);
+    assert(vitMon.useVitamin(VIT_IRON) && vitMon.trDef == 10 && vitMon.vitamins[VIT_IRON] == 0);
+    assert(!vitMon.useVitamin(VIT_IRON));  // empty -> refuses
+    assert(vitMon.useVitamin(VIT_CARBOS) && vitMon.trSpe == 10);
+    vitMon.trAtk = 100;
+    uint8_t proBefore = vitMon.vitamins[VIT_PROTEIN];
+    assert(!vitMon.useVitamin(VIT_PROTEIN));  // EV capped -> refuses without consuming
+    assert(vitMon.vitamins[VIT_PROTEIN] == proBefore);
+    uint16_t lvBefore = vitMon.level();
+    assert(vitMon.useVitamin(VIT_RARECANDY) && vitMon.level() == lvBefore + 1);
+    uint8_t defBefore = vitMon.trDef;
+    vitMon.memoryGameResult(6, true);
+    assert(vitMon.trDef == defBefore + 8);
   }
 
   std::remove((std::string(olderDir) + "/tamapoke_nvs.bin").c_str());
