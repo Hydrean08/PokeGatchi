@@ -594,9 +594,9 @@ void mobileFillPetState(int32_t out[70]) {
   out[69] = gPet.vitamins[VIT_RARECANDY];
 }
 
-void mobileFillBattleState(int32_t out[30]) {
+void mobileFillBattleState(int32_t out[31]) {
   if (!out) return;
-  std::memset(out, 0, 30 * sizeof(int32_t));
+  std::memset(out, 0, 31 * sizeof(int32_t));
   out[0] = gBattle.phase;
   out[23] = -1;
   if (!gBattle.isOpen()) return;
@@ -630,6 +630,7 @@ void mobileFillBattleState(int32_t out[30]) {
   out[27] = gBattle.catchChancePct(gPet, BALL_GREAT);
   out[28] = gBattle.catchChancePct(gPet, BALL_ULTRA);
   out[29] = gBattle.catchChancePct(gPet, BALL_SHINY);
+  out[30] = (gBattle.gymIndex < 0 && gPet.isRegistered(gBattle.foe.speciesId)) ? 1 : 0;
 }
 
 void mobileFillDexSummary(int32_t out[386]) {

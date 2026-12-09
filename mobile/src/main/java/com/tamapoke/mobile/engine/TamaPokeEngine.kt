@@ -228,7 +228,7 @@ object TamaPokeEngine {
 
     fun readBattleSnapshot(): BattleSnapshot {
         val a = nativeGetBattleState() ?: return BattleSnapshot()
-        if (a.size < 30) return BattleSnapshot()
+        if (a.size < 31) return BattleSnapshot()
         return BattleSnapshot(
             phase = a[0], isBoss = a[1] != 0, playerSpeciesId = a[2], playerLevel = a[3],
             playerHp = a[4], playerMaxHp = a[5], playerType1 = a[6], playerType2 = a[7],
@@ -239,6 +239,7 @@ object TamaPokeEngine {
             foeAnimAtk = a[20] != 0, foeAnimHurt = a[21] != 0,
             specialEffX4 = a[22], gymIndex = a[23], canCatch = a[24] != 0, caught = a[25] != 0,
             pokeCatchPct = a[26], greatCatchPct = a[27], ultraCatchPct = a[28], shinyCatchPct = a[29],
+            foeRegistered = a[30] != 0,
             foeName = if (a[10] in 1..386) nativeGetSpeciesName(a[10]) else "",
             logLine = nativeGetBattleLog(),
         )

@@ -186,6 +186,10 @@ int main() {
   stepMs(30);
   wearCoreTouch(1, 320, 334);
   stepMs(1600);
+  // Render registered wild foe so drawMiniPokeball executes on Watch framebuffer
+  battle.foe.speciesId = 4;  // Charmander (registered starter)
+  assert(pet.isRegistered(4));
+  stepMs(150);
   // Back button closes Battle cleanly
   assert(wearCoreBackPressed() == true);
   assert(wearCoreBackPressed() == false);

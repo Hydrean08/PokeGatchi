@@ -73,7 +73,7 @@ After installing once on both your phone and watch:
 - **18-Type Matchup Arena:** Mainline level-scaled `HP / ATK / DEF / SPD` stats and damage math (`(2*Lv/5 + 2) * Power`), tiered Special power by level (`40`/`65`/`85`), automatic best-STAB type pick for dual-type Pokémon, `0×`–`4×` effectiveness across all 18 types (`Normal` through `Dark`, `Steel`, `Fairy`), `1/16` critical hits, and Charge management (`TACKLE` builds `+1`, **Signature Type Move** costs `1` Charge, `GUARD` halves damage & heals `+10% HP`).
 - **Time-of-Day & Live Weather Wild Spawns:** Wild encounters adapt to your local clock (`Day` / `Dawn-Sunset` / `Night`) and Open-Meteo **Live Weather** (~70% weighted toward weather/time-matching types; non-Boss `Ghost` and `Dark` Pokémon only appear at **Night** or in **Fog**). Boss challengers appear every **5-win streak**.
 - **Wild Shiny Odds:** **1/128** in normal wild battles and **1/32** on Boss encounters.
-- **Poké Ball Inventory & Catch Rates (1 throw per wild victory; breaks out = flees):**
+- **Poké Ball Inventory & Catch Rates (1 throw per wild victory; breaks out = flees; a small Pokéball icon marks wild species already in your Pokédex; tap the top Info button on Phone anytime for the full in-app guide):**
 
 | Ball | Bag Cap | Effect | How to Earn |
 |---|---|---|---|

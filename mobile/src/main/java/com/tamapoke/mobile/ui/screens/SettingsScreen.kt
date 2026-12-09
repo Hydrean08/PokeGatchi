@@ -68,6 +68,7 @@ fun SettingsScreen(
     onCheckUpdate: () -> Unit,
     onInstallUpdate: () -> Unit,
     onPushWatchUpdate: () -> Unit,
+    onOpenGuide: () -> Unit = {},
     onRefresh: () -> Unit,
 ) {
     Column(
@@ -78,7 +79,10 @@ fun SettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Settings", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Settings", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
+            GuideInfoButton(onClick = onOpenGuide)
+        }
 
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -225,10 +225,10 @@ JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativ
 }
 
 JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetBattleState(JNIEnv *env, jobject) {
-  int32_t buf[30];
+  int32_t buf[31];
   mobileFillBattleState(buf);
-  jintArray arr = env->NewIntArray(30);
-  if (arr) env->SetIntArrayRegion(arr, 0, 30, buf);
+  jintArray arr = env->NewIntArray(31);
+  if (arr) env->SetIntArrayRegion(arr, 0, 31, buf);
   return arr;
 }
 

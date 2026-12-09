@@ -64,7 +64,7 @@ uint64_t mobileGetMutatedMs();
 void mobileReloadFromDisk();
 
 void mobileFillPetState(int32_t out[70]);
-void mobileFillBattleState(int32_t out[30]);
+void mobileFillBattleState(int32_t out[31]);
 void mobileFillDexSummary(int32_t out[386]);
 void mobileFillDexDetail(int16_t dex, int32_t out[12]);
 

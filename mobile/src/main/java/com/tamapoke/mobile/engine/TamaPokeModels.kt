@@ -138,6 +138,7 @@ data class BattleSnapshot(
     val greatCatchPct: Int = 0,
     val ultraCatchPct: Int = 0,
     val shinyCatchPct: Int = 0,
+    val foeRegistered: Boolean = false,
     val foeName: String = "",
     val logLine: String = "",
 ) {

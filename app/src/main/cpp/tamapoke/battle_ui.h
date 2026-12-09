@@ -56,6 +56,17 @@ static void drawBattleBtn(int x, int y, int w, int h, const char *label, uint16_
   printT(label);
 }
 
+static void drawMiniPokeball(int cx, int cy) {
+  gfx->fillCircle(cx, cy, 6, UI_WHITE);
+  gfx->fillRect(cx - 3, cy - 5, 7, 1, UI_BAR_BAD);
+  gfx->fillRect(cx - 4, cy - 4, 9, 1, UI_BAR_BAD);
+  gfx->fillRect(cx - 5, cy - 3, 11, 3, UI_BAR_BAD);
+  gfx->fillRect(cx - 5, cy - 1, 11, 2, UI_INK);
+  gfx->drawCircle(cx, cy, 6, UI_INK);
+  gfx->fillCircle(cx, cy, 2, UI_WHITE);
+  gfx->drawCircle(cx, cy, 2, UI_INK);
+}
+
 static void drawBallBtn(int x, int y, int w, int h, const char *tag, uint8_t cnt, uint8_t pct, uint16_t bg, uint16_t fg) {
   bool has = cnt > 0;
   gfx->fillRoundRect(x, y, w, h, 10, has ? bg : UI_TRACK);
@@ -91,9 +102,13 @@ void renderBattle() {
   char fHead[32];
   snprintf(fHead, sizeof(fHead), "%s%s Lv.%u",
            battle.foe.shiny ? "*" : "", dexName(battle.foe.speciesId), battle.foe.level);
+  int fHeadX = centerX(fHead, 2);
+  if (battle.gymIndex < 0 && pet.isRegistered(battle.foe.speciesId)) {
+    drawMiniPokeball(fHeadX - 12, 32);
+  }
   gfx->setTextColor(bNight ? UI_INK_NIGHT : UI_INK);
   setSize(2);
-  setCur(centerX(fHead, 2), 26);
+  setCur(fHeadX, 26);
   printT(fHead);
 
   const char *fType = TYPE_NAMES[battle.foe.type1];

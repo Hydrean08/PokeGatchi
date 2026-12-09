@@ -1,6 +1,7 @@
 package com.tamapoke.mobile.ui.screens
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,8 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,7 +85,12 @@ private fun BattleArena(
         Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("${if (battle.foeShiny) "*" else ""}${battle.foeName}  Lv.${battle.foeLevel}", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = TamaColors.InkDark)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (battle.foeRegistered && battle.gymIndex < 0) {
+                            MiniPokeballIcon()
+                        }
+                        Text("${if (battle.foeShiny) "*" else ""}${battle.foeName}  Lv.${battle.foeLevel}", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = TamaColors.InkDark)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (battle.gymIndex >= 0) {
                             Text("GYM", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(TamaColors.CobaltBlue).padding(horizontal = 6.dp, vertical = 2.dp))
@@ -136,6 +145,20 @@ private fun BattleArena(
             }
         }
         BattleControls(pet, battle, pType, effTag, onRefresh)
+    }
+}
+
+@Composable
+private fun MiniPokeballIcon() {
+    Canvas(Modifier.size(16.dp)) {
+        val r = size.minDimension / 2f
+        val c = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(Color.White, r, c)
+        drawArc(TamaColors.CrimsonBad, 180f, 180f, true, Offset.Zero, Size(size.width, size.height))
+        drawLine(TamaColors.InkDark, Offset(0f, c.y), Offset(size.width, c.y), strokeWidth = 2.4f)
+        drawCircle(TamaColors.InkDark, r, c, style = Stroke(2.2f))
+        drawCircle(Color.White, r * 0.34f, c)
+        drawCircle(TamaColors.InkDark, r * 0.34f, c, style = Stroke(2f))
     }
 }
 
@@ -242,13 +265,14 @@ fun BattleScreen(
     onTradeQuit: () -> Unit,
     onLinkAction: (Int) -> Unit,
     onLinkQuit: () -> Unit,
+    onOpenGuide: () -> Unit = {},
     onRefresh: () -> Unit,
 ) {
     when {
         tradeState.isActive -> LinkTradeArena(tradeState, onTradeSelectSlot, onTradeToggleAccept, onTradeQuit)
         linkState.isActive -> LinkBattleArena(linkState, playerSprite, onLinkAction, onLinkQuit)
         battle.isOpen -> BattleArena(pet, battle, playerSprite, foeSprite, onRefresh)
-        else -> BattleLobby(pet, playerSprite, onOpenLink, onOpenTrade, onRefresh)
+        else -> BattleLobby(pet, playerSprite, onOpenLink, onOpenTrade, onOpenGuide, onRefresh)
     }
 }
 
@@ -258,6 +282,7 @@ private fun BattleLobby(
     playerSprite: Bitmap?,
     onOpenLink: (LinkMode) -> Unit,
     onOpenTrade: (LinkMode) -> Unit,
+    onOpenGuide: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     val detail = remember(pet.speciesId) { TamaPokeEngine.readDexDetail(pet.speciesId) }
@@ -268,7 +293,10 @@ private fun BattleLobby(
         modifier = Modifier.fillMaxSize().background(TamaColors.CreamBg).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Battle Arena", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Battle Arena", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
+            GuideInfoButton(onClick = onOpenGuide)
+        }
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -281,10 +309,11 @@ private fun BattleLobby(
                         Text(if (bossIn == 1) "Next match: BOSS CHALLENGER!" else "Boss challenger in $bossIn wins", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TamaColors.CrimsonBad)
                     }
                 }
+                val statCap = maxOf(60, pet.level.coerceIn(1, 100) * 3)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatMeter("ATK", pet.atkStat, 260, TamaColors.CrimsonBad, Modifier.weight(1f))
-                    StatMeter("DEF", pet.defStat, 260, TamaColors.CobaltBlue, Modifier.weight(1f))
-                    StatMeter("SPD", pet.speStat, 260, TamaColors.AmberWarn, Modifier.weight(1f))
+                    StatMeter("ATK", pet.atkStat, statCap, TamaColors.CrimsonBad, Modifier.weight(1f))
+                    StatMeter("DEF", pet.defStat, statCap, TamaColors.CobaltBlue, Modifier.weight(1f))
+                    StatMeter("SPD", pet.speStat, statCap, TamaColors.AmberWarn, Modifier.weight(1f))
                 }
                 Button(
                     onClick = { TamaPokeEngine.startBattle(); onRefresh() }, enabled = canFight,

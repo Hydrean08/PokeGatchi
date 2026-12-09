@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
     private var syncMessage by mutableStateOf("")
     private var updateState by mutableStateOf(AppUpdateState())
     private var showInstallPermDialog by mutableStateOf(false)
+    private var showGuide by mutableStateOf(false)
     private var watchInstalledVer by mutableStateOf("")
     private var watchUpdateStatus by mutableStateOf("")
     private var watchPushBusy by mutableStateOf(false)
@@ -278,7 +279,7 @@ class MainActivity : ComponentActivity() {
         ) { innerPadding ->
             Box(modifier = Modifier.padding(innerPadding)) {
                 when (selectedTab) {
-                    0 -> HomeScreen(petState) { refreshSnapshot() }
+                    0 -> HomeScreen(petState, onOpenGuide = { showGuide = true }) { refreshSnapshot() }
                     1 -> BattleScreen(
                         pet = petState,
                         battle = battleState,
@@ -293,9 +294,10 @@ class MainActivity : ComponentActivity() {
                         onTradeQuit = { linkTradeController.quit(); activeTradeSheet = LinkMode.NONE },
                         onLinkAction = { linkController.chooseAction(it) },
                         onLinkQuit = { linkController.quit(); activeLinkSheet = LinkMode.NONE },
+                        onOpenGuide = { showGuide = true },
                         onRefresh = { refreshSnapshot() },
                     )
-                    2 -> PokedexScreen(petState) { refreshSnapshot() }
+                    2 -> PokedexScreen(petState, onOpenGuide = { showGuide = true }) { refreshSnapshot() }
                     3 -> SettingsScreen(
                         pet = petState,
                         watchStatus = watchStatus,
@@ -351,10 +353,14 @@ class MainActivity : ComponentActivity() {
                         onCheckUpdate = ::checkAppUpdate,
                         onInstallUpdate = ::installAppUpdate,
                         onPushWatchUpdate = ::pushUpdateToWatch,
+                        onOpenGuide = { showGuide = true },
                         onRefresh = { refreshSnapshot() },
                     )
                 }
             }
+        }
+        if (showGuide) {
+            com.tamapoke.mobile.ui.screens.GuideSheet(onDismiss = { showGuide = false })
         }
         if (activeLinkSheet != LinkMode.NONE && !linkState.isActive) {
             LinkLobbySheet(

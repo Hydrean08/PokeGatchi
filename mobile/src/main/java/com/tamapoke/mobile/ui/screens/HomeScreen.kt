@@ -27,7 +27,7 @@ import com.tamapoke.mobile.ui.components.statusBarColor
 import com.tamapoke.mobile.ui.theme.TamaColors
 
 @Composable
-fun HomeScreen(pet: PetSnapshot, onRefresh: () -> Unit) {
+fun HomeScreen(pet: PetSnapshot, onOpenGuide: () -> Unit = {}, onRefresh: () -> Unit) {
     var showFeed by remember { mutableStateOf(false) }
     var showPlay by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
@@ -46,7 +46,7 @@ fun HomeScreen(pet: PetSnapshot, onRefresh: () -> Unit) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        HomeHeader(pet = pet, onRenameClick = { if (!pet.isEgg) showRename = true })
+        HomeHeader(pet = pet, onRenameClick = { if (!pet.isEgg) showRename = true }, onOpenGuide = onOpenGuide)
         HabitatStage(
             pet = pet,
             bathStartMs = bathStartMs,
@@ -156,18 +156,19 @@ private fun HomeDialogs(
 }
 
 @Composable
-private fun HomeHeader(pet: PetSnapshot, onRenameClick: () -> Unit) {
+private fun HomeHeader(pet: PetSnapshot, onRenameClick: () -> Unit, onOpenGuide: () -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.clickable(onClick = onRenameClick)) {
+        Column(modifier = Modifier.weight(1f).clickable(onClick = onRenameClick)) {
             val title = if (pet.isEgg) "Mystery Egg" else "${if (pet.shiny) "*" else ""}${pet.name}  Lv.${pet.level}"
             Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
             val sub = if (pet.isEgg) "Cracks: ${pet.eggCracks}/3  •  Tap egg or walk"
             else "${60 - (pet.ageMinutes % 60)}m to Lv.${pet.level + 1}  •  Tap name to rename"
             Text(sub, fontSize = 12.sp, color = TamaColors.InkMuted)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             BadgePill(Icons.Default.LocalFireDepartment, TamaColors.CrimsonBad, "${pet.streak}")
             BadgePill(Icons.Default.Favorite, TamaColors.BerryPink, "${pet.bond}")
+            GuideInfoButton(onClick = onOpenGuide, compact = true)
         }
     }
 }
