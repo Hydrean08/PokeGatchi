@@ -185,7 +185,7 @@ public:
   void playResult(uint16_t fullScore);  // recompensa del minijuego (entrena VEL)
   void memoryGameResult(uint8_t pairsMatched, bool cleared);
   uint8_t trainStrength(uint16_t hits);  // saco de entrenamiento (entrena FUE)
-  void battleResult(bool won, bool isBoss);
+  void battleResult(bool won, bool isBoss, bool isGym = false);
   void addSteps(uint32_t delta);         // Wear OS hardware pedometer progress
   bool isFavorite(int16_t dex) const;
   bool toggleFavorite(int16_t dex);

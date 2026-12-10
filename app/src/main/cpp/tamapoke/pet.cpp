@@ -1,6 +1,7 @@
 #include "pet.h"
 #include "dex.h"
 #include "audio.h"
+#include "rtcbat.h"
 #include "sdmon_asset_wear.h"
 #include "types_gen1.h"
 #include <ctime>
@@ -124,6 +125,8 @@ void Pet::tick() {
                             // tiempo corriera aqui, el huevo eclosionaria solo a
                             // los 3 min con la especie sorteada y se perderia la
                             // eleccion del jugador
+  uint32_t e = rtcEpoch();
+  if (e > lastSeenEpoch) lastSeenEpoch = e;
   ageMinutes++;
 
   if (isEgg()) {
@@ -368,7 +371,7 @@ void Pet::registerCare() {
   bondToday = 0;
   if (streak > bestStreak) bestStreak = streak;
   bond = clamp100(bond + 4);
-  addBalls(BALL_POKE, 2);
+  addBalls(BALL_POKE, 3);
   if (streak > 0 && streak % 7 == 0) {
     addBalls(BALL_SHINY, 1);
     addVitamins(VIT_RARECANDY, 1);
@@ -889,6 +892,7 @@ void Pet::playResult(uint16_t fullScore) {
   int burn = (int)weight - score * 2;  // el ejercicio quema peso
   weight = burn > 0 ? burn : 0;
   if (score >= 5) heartUntil = millis() + HEART_MS;
+  if (fullScore >= 10) addBalls(BALL_POKE, 1);
   if (fullScore > gameHi) gameHi = fullScore;  // nuevo record
   addBond(2);
   registerCare();
@@ -904,7 +908,10 @@ void Pet::memoryGameResult(uint8_t pairsMatched, bool cleared) {
   trDef = nextDef > 100U ? 100 : static_cast<uint8_t>(nextDef);
   energy = dropTo(energy, MEMORY_GAME_ENERGY_COST, 5);
   joy = clamp100(joy + 10 + matched * 3 + (cleared ? 8 : 0));
-  if (cleared) heartUntil = millis() + HEART_MS;
+  if (cleared) {
+    heartUntil = millis() + HEART_MS;
+    addBalls(BALL_POKE, 1);
+  }
   if (score > memHi) memHi = score;
   if (matched > 0) addBond(cleared ? 3 : 2);
   registerCare();
@@ -928,6 +935,7 @@ uint8_t Pet::trainStrength(uint16_t hits) {
   weight = burn > 0 ? burn : 0;
   joy = clamp100(joy + 6);
   if (hits >= 20) heartUntil = millis() + HEART_MS;
+  if (hits >= 25) addBalls(BALL_POKE, 1);
   if (hits > strHi) strHi = hits;   // record de golpes
   addBond(2);
   registerCare();
@@ -935,7 +943,7 @@ uint8_t Pet::trainStrength(uint16_t hits) {
   return gain;
 }
 
-void Pet::battleResult(bool won, bool isBoss) {
+void Pet::battleResult(bool won, bool isBoss, bool isGym) {
   if (ceremony != CER_NONE || isEgg()) return;
   energy = dropTo(energy, 8, 5);
   fullness = dropTo(fullness, 4, 5);
@@ -951,6 +959,10 @@ void Pet::battleResult(bool won, bool isBoss) {
     uint16_t nextDef = static_cast<uint16_t>(trDef) + 1U;
     trAtk = nextAtk > 100U ? 100 : static_cast<uint8_t>(nextAtk);
     trDef = nextDef > 100U ? 100 : static_cast<uint8_t>(nextDef);
+    if (!isGym) {
+      if (isBoss) addBalls(BALL_GREAT, 1);
+      else if (battleWins % 3U == 0) addBalls(BALL_POKE, 1);
+    }
     if (isBoss) {
       addVitamins(static_cast<uint8_t>((battleWins / 5U) % 3U), 1);
       if (battleStreak % 10U == 0) addVitamins(VIT_RARECANDY, 1);

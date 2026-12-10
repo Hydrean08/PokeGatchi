@@ -48,6 +48,7 @@ fun PunchingBagDialog(
     var finished by remember { mutableStateOf(false) }
     var strGain by remember { mutableIntStateOf(0) }
     var isNewHi by remember { mutableStateOf(false) }
+    val pokeWasFull = remember(gameKey) { pet.pokeBalls >= 15 }
 
     LaunchedEffect(gameKey) {
         var startedAt = 0L; var lastShakeAt = 0L
@@ -116,6 +117,9 @@ fun PunchingBagDialog(
                         val evEnd = minOf(100, pet.trAtk + strGain)
                         val atkLabel = if (strGain > 0) "+$strGain ATK EV ($evEnd/100)" else "ATK EVs MAX (100/100)"
                         Text(atkLabel, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.CrimsonBad)
+                        if (hits >= 25) {
+                            Text(if (pokeWasFull) "Poké Bag Full (15/15)" else "+1 Poké Ball!", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TamaColors.EmeraldOk)
+                        }
                         Text(if (isNewHi) "NEW RECORD!" else "Record: ${maxOf(hits, pet.strHi)}", fontWeight = FontWeight.Bold,
                             color = if (isNewHi) TamaColors.AmberWarn else TamaColors.InkMuted)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

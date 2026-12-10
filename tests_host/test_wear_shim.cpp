@@ -558,6 +558,28 @@ int main() {
     uint8_t defBefore = vitMon.trDef;
     vitMon.memoryGameResult(6, true);
     assert(vitMon.trDef == defBefore + 8);
+
+    // Ball drop regressions: daily care (+3), wild 3rd win (+1 Poke), Boss (+1 Great), minigames (+1 Poke)
+    Pet ballMon;
+    ballMon.speciesId = 4;
+    ballMon.ageMinutes = 600U;
+    ballMon.lastSeenEpoch = 1767225600U;
+    ballMon.lastCareDay = 0;
+    ballMon.balls[BALL_POKE] = 0;
+    ballMon.balls[BALL_GREAT] = 0;
+    ballMon.feedBerry(0);  // triggers registerCare() -> +3 Poke Balls
+    assert(ballMon.balls[BALL_POKE] == 3);
+    ballMon.battleWins = 2;
+    ballMon.battleResult(true, false, false);  // 3rd win -> +1 Poke Ball
+    assert(ballMon.balls[BALL_POKE] == 4);
+    ballMon.battleResult(true, true, false);   // wild Boss -> +1 Great Ball
+    assert(ballMon.balls[BALL_GREAT] == 1);
+    ballMon.playResult(10);
+    assert(ballMon.balls[BALL_POKE] == 5);
+    ballMon.memoryGameResult(6, true);
+    assert(ballMon.balls[BALL_POKE] == 6);
+    ballMon.trainStrength(25);
+    assert(ballMon.balls[BALL_POKE] == 7);
   }
 
   std::remove((std::string(olderDir) + "/tamapoke_nvs.bin").c_str());

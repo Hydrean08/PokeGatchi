@@ -76,11 +76,11 @@ private val GUIDE_SECTIONS = listOf(
             ),
             GuideItem(
                 "Poké Ball (Cap 15 • 1.0×)",
-                "Base catch odds: 55% Common, 28% Rare/Mid, 12% Final Evo, 5% Boss/Legendary. Earned from +2 daily first care and +1 at 500 daily steps.",
+                "Base catch odds: 55% Common, 28% Rare/Mid, 12% Final Evo, 5% Boss/Legendary. Earned from +3 daily first care, +1 every 3 wild wins, strong minigames (Juggle 10+, Match clear, Bag 25+ hits), and +1 at 500 daily steps.",
             ),
             GuideItem(
                 "Great Ball (Cap 10 • 1.6×)",
-                "Boosts catch odds to ~88% Common, ~44% Mid, ~19% Final. Earned from +1 Gym rematch win and +1 at 2,000 daily steps.",
+                "Boosts catch odds to ~88% Common, ~44% Mid, ~19% Final. Earned from +1 on wild Boss wins (every 5-win streak), +1 Gym rematch win, and +1 at 2,000 daily steps.",
             ),
             GuideItem(
                 "Ultra Ball (Cap 5 • 2.3×)",

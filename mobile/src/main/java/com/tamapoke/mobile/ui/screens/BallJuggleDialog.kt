@@ -51,6 +51,7 @@ fun BallJuggleDialog(pet: PetSnapshot, onResult: (Int) -> Unit, onDismiss: () ->
     var misses by remember { mutableIntStateOf(0) }
     var gameOver by remember { mutableStateOf(false) }
     var isNewHi by remember { mutableStateOf(false) }
+    val pokeWasFull = remember(gameKey) { pet.pokeBalls >= 15 }
     var ballX by remember { mutableFloatStateOf(CX) }
     var ballY by remember { mutableFloatStateOf(96f) }
     var ballVX by remember { mutableFloatStateOf(2f) }
@@ -170,6 +171,9 @@ fun BallJuggleDialog(pet: PetSnapshot, onResult: (Int) -> Unit, onDismiss: () ->
                         val speEnd = minOf(100, pet.trSpe + speGain)
                         val speTxt = if (pet.trSpe >= 100) "+Joy! (SPD EVs MAX)" else "+Joy • +$speGain SPD EV ($speEnd/100)"
                         Text(speTxt, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TamaColors.CobaltBlue)
+                        if (score >= 10) {
+                            Text(if (pokeWasFull) "Poké Bag Full (15/15)" else "+1 Poké Ball!", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TamaColors.EmeraldOk)
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { score = 0; misses = 0; gameOver = false; isNewHi = false; petX = CX; hitTimeMs = 0L; gameKey++ },
                                 colors = ButtonDefaults.buttonColors(containerColor = TamaColors.EmeraldOk)) { Text("Again") }

@@ -77,8 +77,8 @@ After installing once on both your phone and watch:
 
 | Ball | Bag Cap | Effect | How to Earn |
 |---|---|---|---|
-| **Poké Ball** | 15 | **1.0×** (`55%` Common / `28%` Rare-Mid / `12%` Final / `5%` Boss-Leg) | `+2` Daily first care, `+1` at `500` steps |
-| **Great Ball** | 10 | **1.6×** catch multiplier (`~88%` Common / `~44%` Mid / `~19%` Final) | `+1` Gym rematch, `+1` at `2,000` steps |
+| **Poké Ball** | 15 | **1.0×** (`55%` Common / `28%` Rare-Mid / `12%` Final / `5%` Boss-Leg) | `+3` Daily first care, `+1` every 3 wild wins, minigames (`10+` Juggle / `Match` clear / `25+` Bag hits), `+1` at `500` steps |
+| **Great Ball** | 10 | **1.6×** catch multiplier (`~88%` Common / `~44%` Mid / `~19%` Final) | `+1` Wild Boss win, `+1` Gym rematch, `+1` at `2,000` steps |
 | **Ultra Ball** | 5 | **2.3×** catch multiplier (`90%` cap / `~64%` Mid / `~27%` Final) | `+2` New Gym Badge, `+1` at `5,000` steps |
 | **Shiny Ball** | 3 | **100% guaranteed catch** on Shiny Pokémon *(Shiny-only)* | `+1` 3-Day Farewell, `+1` every 7-day Streak, `+1` completing any 8-Badge League |
 

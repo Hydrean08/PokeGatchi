@@ -50,6 +50,7 @@ fun MemoryGameDialog(
     var secsLeft by remember { mutableIntStateOf(MEMORY_SECONDS) }
     var finished by remember { mutableStateOf(false) }
     var clearedAll by remember { mutableStateOf(false) }
+    val pokeWasFull = remember { pet.pokeBalls >= 15 }
 
     LaunchedEffect(finished) {
         while (!finished && secsLeft > 0) {
@@ -121,6 +122,9 @@ fun MemoryGameDialog(
                             "Matched $pairsCount / 6 pairs  •  +${10 + pairsCount * 3 + if (clearedAll) 8 else 0} Joy • $defTxt",
                             fontSize = 13.sp, color = TamaColors.EmeraldOk, fontWeight = FontWeight.Bold,
                         )
+                        if (clearedAll) {
+                            Text(if (pokeWasFull) "Poké Bag Full (15/15)" else "+1 Poké Ball!", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TamaColors.EmeraldOk)
+                        }
                         Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = TamaColors.CobaltBlue)) {
                             Text("Done", fontWeight = FontWeight.Bold)
                         }

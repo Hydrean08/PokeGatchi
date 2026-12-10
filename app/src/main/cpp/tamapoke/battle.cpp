@@ -421,9 +421,10 @@ void BattleState::update(Pet &pet, uint32_t nowMs) {
 void BattleState::finishBattle(bool won, Pet &pet) {
   playerAnimAtk = playerAnimHurt = foeAnimAtk = foeAnimHurt = false;
   phase = won ? B_VICTORY : B_DEFEAT;
+  bool firstBadge = (gymIndex >= 0) && ((pet.gymBadges & (1u << gymIndex)) == 0);
   if (!rewardApplied) {
     rewardApplied = true;
-    pet.battleResult(won, isBoss);
+    pet.battleResult(won, isBoss, gymIndex >= 0);
     if (won && gymIndex >= 0) {
       pet.awardGymBadge(gymIndex);
     }
@@ -432,9 +433,15 @@ void BattleState::finishBattle(bool won, Pet &pet) {
     canCatch = (gymIndex < 0 && pet.boxUsed < BOX_CAPACITY);
     sfxPlay(SFX_MEDAL);
     if (gymIndex >= 0) {
-      std::snprintf(logLine, sizeof(logLine), "%s Badge won!", KANTO_GYMS[gymIndex].badge);
+      std::snprintf(logLine, sizeof(logLine),
+                    firstBadge ? "%s Badge! +2 Ultra" : "%s Win! +1 Great",
+                    KANTO_GYMS[gymIndex].badge);
+    } else if (isBoss) {
+      std::snprintf(logLine, sizeof(logLine), "BOSS WIN! +1 Great Ball");
+    } else if (pet.battleWins % 3U == 0) {
+      std::snprintf(logLine, sizeof(logLine), "WIN! +10XP +1 Poke Ball");
     } else {
-      std::snprintf(logLine, sizeof(logLine), isBoss ? "BOSS WIN! +25XP +3ATK" : "WIN! +10XP +2ATK");
+      std::snprintf(logLine, sizeof(logLine), "WIN! +10XP +2ATK");
     }
   } else {
     canCatch = false;
