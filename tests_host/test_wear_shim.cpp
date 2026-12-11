@@ -20,6 +20,7 @@ extern BattleState battle;
 #include <unistd.h>
 
 extern void wearSetAssetsDir(const char *);
+extern void startGymBattle(int8_t gymIdx);
 
 namespace {
 bool hasNonBlackCenter(const uint16_t *fb, int w, int h) {
@@ -191,6 +192,21 @@ int main() {
   assert(pet.isRegistered(4));
   stepMs(150);
   // Back button closes Battle cleanly
+  assert(wearCoreBackPressed() == true);
+  assert(wearCoreBackPressed() == false);
+
+  // Verify Hoenn Gym #17 (Hariyama #297) renders cleanly without Hoenn .bin via thumbs.get(297)
+  assert(thumbs.get(297) != nullptr);
+  startGymBattle(17);
+  assert(battle.gymIndex == 17 && battle.foe.speciesId == 297);
+  stepMs(150);
+  int hariyamaPixels = 0;
+  for (int y = 115; y < 205; y++) {
+    for (int x = 290; x < 395; x++) {
+      if (fb[y * 466 + x] != 0) hariyamaPixels++;
+    }
+  }
+  assert(hariyamaPixels > 100);
   assert(wearCoreBackPressed() == true);
   assert(wearCoreBackPressed() == false);
 

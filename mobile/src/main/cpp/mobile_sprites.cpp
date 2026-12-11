@@ -140,44 +140,48 @@ bool mobileRenderFoeSprite(int actId, uint32_t timeMs, uint32_t *argbOut, int si
   return mobileRenderDexSprite(gBattle.foe.speciesId, gBattle.foe.shiny, false, argbOut, size);
 }
 
+static bool renderThumb(int16_t dex, bool silhouette, uint32_t *argbOut, int size) {
+  const uint8_t *b = thumbs.get(dex);
+  if (!b) return false;
+  uint8_t tw = b[0], th = b[1], np = b[2];
+  if (tw == 0 || th == 0) return false;
+  const uint8_t *palPtr = b + 3;
+  const uint8_t *idxPtr = b + 3 + static_cast<uint32_t>(np) * 2u;
+  int scale = std::max(1, std::min((size - 4) / tw, (size - 4) / th));
+  int ox = (size - tw * scale) / 2;
+  int oy = (size - th * scale) / 2;
+  for (int y = 0; y < th; y++) {
+    for (int x = 0; x < tw; x++) {
+      uint8_t cIdx = idxPtr[y * tw + x];
+      if (cIdx == 0xFF || cIdx >= np) continue;
+      uint16_t c565 = static_cast<uint16_t>(palPtr[cIdx * 2] | (palPtr[cIdx * 2 + 1] << 8));
+      uint32_t col = silhouette ? 0xFF2A2A36u : rgb565ToArgb(c565);
+      for (int sy = 0; sy < scale; sy++) {
+        int py = oy + y * scale + sy;
+        if (py < 0 || py >= size) continue;
+        for (int sx = 0; sx < scale; sx++) {
+          int px = ox + x * scale + sx;
+          if (px >= 0 && px < size) argbOut[py * size + px] = col;
+        }
+      }
+    }
+  }
+  return true;
+}
+
 bool mobileRenderDexSprite(int16_t dex, bool shiny, bool silhouette, uint32_t *argbOut, int size) {
   if (!argbOut || size <= 8 || dex < 1 || dex > DEX_COUNT) return false;
   std::memset(argbOut, 0, static_cast<size_t>(size) * size * sizeof(uint32_t));
 
-  if (!shiny && size <= 96) {
-    const uint8_t *b = thumbs.get(dex);
-    if (b) {
-      uint8_t tw = b[0], th = b[1], np = b[2];
-      if (tw > 0 && th > 0) {
-        const uint8_t *palPtr = b + 3;
-        const uint8_t *idxPtr = b + 3 + static_cast<uint32_t>(np) * 2u;
-        int scale = std::max(1, std::min((size - 4) / tw, (size - 4) / th));
-        int ox = (size - tw * scale) / 2;
-        int oy = (size - th * scale) / 2;
-        for (int y = 0; y < th; y++) {
-          for (int x = 0; x < tw; x++) {
-            uint8_t cIdx = idxPtr[y * tw + x];
-            if (cIdx == 0xFF || cIdx >= np) continue;
-            uint16_t c565 = static_cast<uint16_t>(palPtr[cIdx * 2] | (palPtr[cIdx * 2 + 1] << 8));
-            uint32_t col = silhouette ? 0xFF2A2A36u : rgb565ToArgb(c565);
-            for (int sy = 0; sy < scale; sy++) {
-              int py = oy + y * scale + sy;
-              if (py < 0 || py >= size) continue;
-              for (int sx = 0; sx < scale; sx++) {
-                int px = ox + x * scale + sx;
-                if (px >= 0 && px < size) argbOut[py * size + px] = col;
-              }
-            }
-          }
-        }
-        return true;
-      }
-    }
+  if (!shiny && size <= 96 && renderThumb(dex, silhouette, argbOut, size)) {
+    return true;
   }
 
   PmdMon tmp;
-  if (!tmp.load(static_cast<uint16_t>(dex), shiny)) return false;
-  bool ok = rasterizePmdFrame(tmp, PMD_IDLE, 0, silhouette, argbOut, size);
-  tmp.unload();
-  return ok;
+  if (tmp.load(static_cast<uint16_t>(dex), shiny)) {
+    bool ok = rasterizePmdFrame(tmp, PMD_IDLE, 0, silhouette, argbOut, size);
+    tmp.unload();
+    if (ok) return true;
+  }
+  return renderThumb(dex, silhouette, argbOut, size);
 }

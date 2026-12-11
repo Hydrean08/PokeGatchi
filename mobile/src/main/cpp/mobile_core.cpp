@@ -470,7 +470,7 @@ bool mobileStartBattle() {
   gBattle.start(gPet, millis());
   if (!gBattle.isOpen()) return false;
   gFoePmd.unload();
-  gFoePmd.load(static_cast<uint8_t>(gBattle.foe.speciesId), gBattle.foe.shiny);
+  gFoePmd.load(static_cast<uint16_t>(gBattle.foe.speciesId), gBattle.foe.shiny);
   sfxPlay(SFX_TAP);
   return true;
 }
