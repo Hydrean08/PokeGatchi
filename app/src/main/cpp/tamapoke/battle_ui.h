@@ -38,6 +38,24 @@ void startGymBattle(int8_t gymIdx) {
   lastRender = millis() - 200u;
 }
 
+void startEliteFourBattle(int8_t region) {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony != CER_NONE || pet.energy < 10) {
+    sfxPlay(SFX_DENY);
+    return;
+  }
+  ensureMon();
+  if (!battle.startEliteFour(pet, region, millis())) {
+    sfxPlay(SFX_DENY);
+    closeBattle();
+    return;
+  }
+  battleFoePmd.unload();
+  battleFoePmd.load(battle.foe.speciesId, battle.foe.shiny);
+  sfxPlay(SFX_TAP);
+  screenKeyValid = false;
+  lastRender = millis() - 200u;
+}
+
 static void drawBattleHpBar(int x, int y, int w, int h, uint16_t hp, uint16_t maxHp) {
   gfx->fillRoundRect(x, y, w, h, 4, UI_TRACK);
   uint16_t pct = maxHp > 0 ? (uint16_t)((uint32_t)hp * 100U / maxHp) : 0;
@@ -244,6 +262,9 @@ void battleTap(int16_t x, int16_t y) {
           } else {
             closeBattle();
           }
+        } else if (battle.e4Region >= 0) {
+          if (pet.energy >= 10) startEliteFourBattle(battle.e4Region);
+          else closeBattle();
         } else if (pet.energy >= 10) {
           if (battle.gymIndex >= 0) startGymBattle((battle.gymIndex + 1) % KANTO_GYM_COUNT);
           else startBattle();

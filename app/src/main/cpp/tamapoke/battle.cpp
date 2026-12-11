@@ -536,8 +536,8 @@ void BattleState::executeTurnStep(bool actorIsPlayer, uint8_t act, uint32_t nowM
       return;
     }
   } else if (atkF.status == BST_SLEEP) {
-    if (atkF.sleepTurns > 0) atkF.sleepTurns--;
     if (atkF.sleepTurns > 0) {
+      atkF.sleepTurns--;
       sfxPlay(SFX_DENY);
       std::snprintf(logLine, sizeof(logLine), "%s is asleep!", who);
       return;

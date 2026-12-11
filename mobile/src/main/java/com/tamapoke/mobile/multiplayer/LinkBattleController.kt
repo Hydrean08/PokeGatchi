@@ -242,9 +242,9 @@ class LinkBattleController(
                 if (kotlin.random.Random.nextInt(4) == 0) atkF = atkF.copy(status = 0)
                 else { logs += "${atkF.name} is frozen!"; return }
             } else if (atkF.status == 5) {
-                val left = maxOf(0, atkF.sleepTurns - 1)
-                if (left > 0) {
-                    atkF = atkF.copy(sleepTurns = left); if (isHostActor) h = atkF else c = atkF
+                if (atkF.sleepTurns > 0) {
+                    atkF = atkF.copy(sleepTurns = atkF.sleepTurns - 1)
+                    if (isHostActor) h = atkF else c = atkF
                     logs += "${atkF.name} is asleep!"; return
                 }
                 atkF = atkF.copy(status = 0, sleepTurns = 0)

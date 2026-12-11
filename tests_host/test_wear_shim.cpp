@@ -675,6 +675,23 @@ int main() {
     assert(v24.money == moneyBefore + 3600U);  // 4*400 + 2000
     assert(v24.balls[BALL_SHINY] == shinyBefore + 1);
     assert(v24.vitamins[VIT_RARECANDY] == candyBefore + 1);
+
+    // 1-turn Sleep must skip the very next attack, then wake cleanly on the following turn
+    BattleState slpSim;
+    slpSim.start(v24, 100U);
+    slpSim.foe.spe = 1;
+    slpSim.player.status = BST_SLEEP;
+    slpSim.player.sleepTurns = 1;
+    uint16_t foeHpBefore = slpSim.foe.hp;
+    slpSim.chooseAction(BACT_TACKLE, v24, 100U);
+    assert(slpSim.playerFirst);
+    assert(slpSim.player.sleepTurns == 0 && slpSim.player.status == BST_SLEEP);
+    assert(slpSim.foe.hp == foeHpBefore && std::strstr(slpSim.logLine, "asleep") != nullptr);
+    slpSim.update(v24, 2000U);
+    slpSim.update(v24, 4000U);
+    assert(slpSim.phase == B_INPUT);
+    slpSim.chooseAction(BACT_TACKLE, v24, 4100U);
+    assert(slpSim.player.status == BST_NONE && slpSim.foe.hp < foeHpBefore);
   }
 
   std::remove((std::string(olderDir) + "/tamapoke_nvs.bin").c_str());
