@@ -68,6 +68,38 @@ enum VitaminKind : uint8_t {
 };
 static constexpr uint8_t VIT_CAPS[VIT_COUNT] = { 10, 10, 10, 5 };
 
+enum EvoItemKind : uint8_t {
+  EVO_FIRE = 0,
+  EVO_WATER = 1,
+  EVO_THUNDER = 2,
+  EVO_LEAF = 3,
+  EVO_MOON = 4,
+  EVO_LINK = 5,
+  EVO_COUNT = 6,
+};
+static constexpr uint8_t EVO_ITEM_CAP = 5;
+static constexpr uint8_t POTION_CAP = 15;
+
+enum HeldItemKind : uint8_t {
+  HELD_NONE = 0,
+  HELD_LEFTOVERS = 1,
+  HELD_QUICK_CLAW = 2,
+  HELD_FOCUS_SASH = 3,
+  HELD_SCOPE_LENS = 4,
+  HELD_CHOICE_BAND = 5,
+  HELD_COUNT = 6,
+};
+
+enum MartItemKind : uint8_t {
+  MART_POKE = 0, MART_GREAT = 1, MART_ULTRA = 2, MART_POTION = 3,
+  MART_PROTEIN = 4, MART_IRON = 5, MART_CARBOS = 6, MART_RARECANDY = 7,
+  MART_FIRE_STONE = 8, MART_WATER_STONE = 9, MART_THUNDER_STONE = 10,
+  MART_LEAF_STONE = 11, MART_MOON_STONE = 12, MART_LINK_CABLE = 13,
+  MART_LEFTOVERS = 14, MART_QUICK_CLAW = 15, MART_FOCUS_SASH = 16,
+  MART_SCOPE_LENS = 17, MART_CHOICE_BAND = 18,
+  MART_COUNT = 19,
+};
+
 // milisegundos que faltan hasta `deadline` (0 si ya paso, o si deadline==0:
 // "temporizador inactivo"). Todos los temporizadores del juego (dialogos,
 // animaciones) se guardan como un instante absoluto "deadline = millis() +
@@ -109,6 +141,7 @@ enum : uint16_t {
   MED_LV10 = 1 << 0, MED_LV25 = 1 << 1, MED_LV50 = 1 << 2,
   MED_BERRY = 1 << 3, MED_STREAK7 = 1 << 4, MED_BOND = 1 << 5,
   MED_FINAL = 1 << 6, MED_FIT = 1 << 7,
+  MED_CHAMPION = 1 << 8,
 };
 #define MED_COUNT 8
 
@@ -166,6 +199,12 @@ public:
   uint16_t catchCount = 0;
   uint8_t balls[BALL_COUNT] = { 5, 2, 1, 1 };
   uint8_t vitamins[VIT_COUNT] = { 1, 1, 1, 0 };
+  uint32_t money = 500;
+  uint8_t potions = 2;
+  uint8_t evoStones[EVO_COUNT] = { 0, 0, 0, 0, 0, 0 };
+  uint8_t heldOwnedMask = 0;
+  uint8_t heldItem = HELD_NONE;
+  uint8_t e4Cleared = 0;
   uint8_t weatherKind = WTH_NONE;
   int16_t weatherTempF = 70;
   uint16_t sunriseMin = 360;
@@ -199,7 +238,15 @@ public:
   bool consumeBall(uint8_t kind);
   void addVitamins(uint8_t kind, uint8_t count);
   bool useVitamin(uint8_t kind);
+  void addMoney(uint32_t amt);
+  bool buyMartItem(uint8_t itemId);
+  bool equipHeldItem(uint8_t item);
+  bool consumeBattlePotion();
+  int16_t evoTargetForItem(uint8_t item) const;
+  bool useEvoItem(uint8_t item);
+  static int16_t tradeEvoTarget(int16_t dex, bool gorebyssHint = false);
   void awardGymBadge(int8_t gymIdx);
+  void recordE4Win(int8_t region, bool champion);
   void checkTrainerMedals();
   void setWeather(uint8_t kind, int16_t tempF, uint16_t sunriseM, uint16_t sunsetM, uint32_t epochSec);
   void setEggRegion(uint8_t reg);

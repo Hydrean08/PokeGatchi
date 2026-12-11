@@ -36,6 +36,7 @@ fun HomeScreen(pet: PetSnapshot, onOpenGuide: () -> Unit = {}, onRefresh: () -> 
     var showFarewell by remember { mutableStateOf(false) }
     var showBox by remember { mutableStateOf(false) }
     var showTrainer by remember { mutableStateOf(false) }
+    var showMart by remember { mutableStateOf(false) }
     var bathStartMs by remember { mutableLongStateOf(0L) }
 
     Column(
@@ -80,6 +81,7 @@ fun HomeScreen(pet: PetSnapshot, onOpenGuide: () -> Unit = {}, onRefresh: () -> 
             onSleep = { TamaPokeEngine.toggleSleep(); onRefresh() },
             onClean = { bathStartMs = System.currentTimeMillis(); TamaPokeEngine.clean(); onRefresh() },
         )
+        MartBannerBar(pet = pet, onOpenMart = { showMart = true })
         if (pet.isEgg && !pet.awaitingStarter) {
             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -105,6 +107,7 @@ fun HomeScreen(pet: PetSnapshot, onOpenGuide: () -> Unit = {}, onRefresh: () -> 
     }
     if (showBox) BoxSheet(pet = pet, onDismiss = { showBox = false }, onRefresh = onRefresh)
     if (showTrainer) TrainerProfileSheet(pet = pet, onDismiss = { showTrainer = false })
+    if (showMart) PokeMartSheet(pet = pet, onDismiss = { showMart = false }, onRefresh = onRefresh)
     HomeDialogs(
         pet = pet, showFeed = showFeed, showPlay = showPlay, showRename = showRename,
         showRelease = showRelease, showEvolve = showEvolve, showFarewell = showFarewell,
@@ -298,6 +301,8 @@ private fun CompanionDetailsCard(pet: PetSnapshot, onOpenBox: () -> Unit, onOpen
                 "Training EVs: ${fmtEv("ATK", pet.trAtk)} • ${fmtEv("DEF", pet.trDef)} • ${fmtEv("SPD", pet.trSpe)}",
                 fontSize = 12.sp, color = TamaColors.InkMuted,
             )
+            val heldLbl = TamaPokeEngine.HELD_NAMES.getOrElse(pet.heldItem) { "None" }
+            Text("Held Gear: $heldLbl  •  Potions: ${pet.potions}/15", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TamaColors.CobaltBlue)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 TamaPokeEngine.MEDAL_LABELS.forEachIndexed { idx, label ->
                     val got = (pet.medalsMask and (1 shl idx)) != 0
@@ -306,6 +311,15 @@ private fun CompanionDetailsCard(pet: PetSnapshot, onOpenBox: () -> Unit, onOpen
                         color = if (got) Color.White else TamaColors.InkMuted,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp))
                             .background(if (got) TamaColors.EmeraldOk else TamaColors.TrackBeige)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+                if ((pet.medalsMask and (1 shl 8)) != 0) {
+                    Text(
+                        "Champion", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold,
+                        color = TamaColors.InkDark,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                            .background(TamaColors.AmberWarn)
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
@@ -322,6 +336,31 @@ private fun CompanionDetailsCard(pet: PetSnapshot, onOpenBox: () -> Unit, onOpen
                     Text("Release", color = TamaColors.CrimsonBad)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MartBannerBar(pet: PetSnapshot, onOpenMart: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenMart),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val held = TamaPokeEngine.HELD_NAMES.getOrElse(pet.heldItem) { "None" }
+            Column(Modifier.weight(1f)) {
+                Text("Poké Mart & Gear", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TamaColors.InkDark)
+                Text("Held: $held • Balls, Potions, Stones & Gear", fontSize = 11.sp, color = TamaColors.InkMuted)
+            }
+            Text(
+                "₽ ${pet.money}",
+                fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark,
+                modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(TamaColors.AmberWarn).padding(horizontal = 10.dp, vertical = 4.dp),
+            )
         }
     }
 }

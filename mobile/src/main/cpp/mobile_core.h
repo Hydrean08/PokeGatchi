@@ -14,6 +14,9 @@ void mobileEggTap();
 void mobileFeedBerry(uint8_t color);
 void mobileFeedCandy();
 bool mobileUseVitamin(uint8_t kind);
+bool mobileBuyMartItem(int itemId);
+bool mobileEquipHeldItem(int item);
+bool mobileUseEvoItem(int item);
 void mobilePlayQuick();
 void mobilePlayBallResult(uint16_t score);
 void mobileMemoryGameResult(uint8_t pairsMatched, bool cleared);
@@ -53,6 +56,8 @@ void mobileGetNotifSchedule(int32_t out[6]);
 
 bool mobileStartBattle();
 bool mobileStartGymBattle(int gymIdx);
+bool mobileStartEliteFour(int region);
+bool mobileAdvanceEliteFour();
 bool mobileCatchBattleFoe(int ballKind);
 void mobileBattleAction(int act);
 void mobileCloseBattle();
@@ -63,8 +68,8 @@ bool mobileMergeRemoteSave(const uint8_t *data, size_t len, bool remoteIsNewer);
 uint64_t mobileGetMutatedMs();
 void mobileReloadFromDisk();
 
-void mobileFillPetState(int32_t out[70]);
-void mobileFillBattleState(int32_t out[31]);
+void mobileFillPetState(int32_t out[82]);
+void mobileFillBattleState(int32_t out[38]);
 void mobileFillDexSummary(int32_t out[386]);
 void mobileFillDexDetail(int16_t dex, int32_t out[12]);
 

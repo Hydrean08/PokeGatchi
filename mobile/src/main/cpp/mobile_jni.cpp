@@ -217,18 +217,18 @@ JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativ
 }
 
 JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetPetState(JNIEnv *env, jobject) {
-  int32_t buf[70];
+  int32_t buf[82];
   mobileFillPetState(buf);
-  jintArray arr = env->NewIntArray(70);
-  if (arr) env->SetIntArrayRegion(arr, 0, 70, buf);
+  jintArray arr = env->NewIntArray(82);
+  if (arr) env->SetIntArrayRegion(arr, 0, 82, buf);
   return arr;
 }
 
 JNIEXPORT jintArray JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGetBattleState(JNIEnv *env, jobject) {
-  int32_t buf[31];
+  int32_t buf[38];
   mobileFillBattleState(buf);
-  jintArray arr = env->NewIntArray(31);
-  if (arr) env->SetIntArrayRegion(arr, 0, 31, buf);
+  jintArray arr = env->NewIntArray(38);
+  if (arr) env->SetIntArrayRegion(arr, 0, 38, buf);
   return arr;
 }
 
@@ -340,6 +340,22 @@ JNIEXPORT jlong JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeGet
 
 JNIEXPORT void JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeReloadFromDisk(JNIEnv *, jobject) {
   mobileReloadFromDisk();
+}
+
+JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeBuyMartItem(JNIEnv *, jobject, jint id) {
+  return mobileBuyMartItem(id) ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeEquipHeldItem(JNIEnv *, jobject, jint item) {
+  return mobileEquipHeldItem(item) ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeUseEvoItem(JNIEnv *, jobject, jint item) {
+  return mobileUseEvoItem(item) ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeStartEliteFour(JNIEnv *, jobject, jint region) {
+  return mobileStartEliteFour(region) ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jboolean JNICALL Java_com_tamapoke_mobile_engine_TamaPokeEngine_nativeAdvanceEliteFour(JNIEnv *, jobject) {
+  return mobileAdvanceEliteFour() ? JNI_TRUE : JNI_FALSE;
 }
 
 }  // extern "C"

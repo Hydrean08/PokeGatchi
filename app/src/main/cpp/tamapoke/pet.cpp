@@ -372,6 +372,7 @@ void Pet::registerCare() {
   if (streak > bestStreak) bestStreak = streak;
   bond = clamp100(bond + 4);
   addBalls(BALL_POKE, 3);
+  addMoney(150);
   if (streak > 0 && streak % 7 == 0) {
     addBalls(BALL_SHINY, 1);
     addVitamins(VIT_RARECANDY, 1);
@@ -559,10 +560,12 @@ bool Pet::swapWithBox(uint8_t idx) {
 
 bool Pet::applyTrade(int slot, const BoxMon &incoming) {
   if (incoming.speciesId < 1 || incoming.speciesId > DEX_COUNT) return false;
+  int16_t evolved = tradeEvoTarget(incoming.speciesId, isRegistered(367) && !isRegistered(368));
+  int16_t finalDex = evolved > 0 ? evolved : incoming.speciesId;
   if (slot < 0) {
     if (isEgg() || ceremony != CER_NONE || starterPick) return false;
-    speciesId = incoming.speciesId;
-    prevSpeciesId = -1;
+    speciesId = finalDex;
+    prevSpeciesId = (evolved > 0) ? incoming.speciesId : -1;
     ageMinutes = incoming.ageMinutes;
     geneAtk = incoming.geneAtk ? incoming.geneAtk : 100;
     geneDef = incoming.geneDef ? incoming.geneDef : 100;
@@ -584,15 +587,22 @@ bool Pet::applyTrade(int slot, const BoxMon &incoming) {
     careMistakes = 0;
     evoDeclinedLv = 0;
     farDeclinedAge = 0;
-    registerSpecies(speciesId);
+    registerSpecies(incoming.speciesId);
+    registerSpecies(finalDex);
     checkMedals();
+    if (evolved > 0) {
+      sfxPlay(SFX_EVOLVE);
+      evolveUntil = millis() + EVOLVE_ANIM_MS;
+    }
   } else {
     if (slot >= static_cast<int>(boxUsed)) return false;
     box[slot] = incoming;
+    box[slot].speciesId = finalDex;
     box[slot].nick[sizeof(box[slot].nick) - 1] = 0;
     bool prevShiny = shiny;
     shiny = incoming.shiny != 0;
     registerSpecies(incoming.speciesId);
+    registerSpecies(finalDex);
     shiny = prevShiny;
   }
   sfxPlay(SFX_MEDAL);
@@ -697,6 +707,136 @@ bool Pet::useVitamin(uint8_t kind) {
   return true;
 }
 
+void Pet::addMoney(uint32_t amt) {
+  uint64_t next = static_cast<uint64_t>(money) + amt;
+  money = next > 999999ULL ? 999999U : static_cast<uint32_t>(next);
+}
+
+bool Pet::buyMartItem(uint8_t itemId) {
+  if (itemId >= MART_COUNT) return false;
+  static const uint16_t PRICES[MART_COUNT] = {
+    100, 250, 500, 150, 400, 400, 400, 1200,
+    600, 600, 600, 600, 600, 600,
+    1500, 1500, 1500, 1500, 1500,
+  };
+  uint16_t cost = PRICES[itemId];
+  if (money < cost) return false;
+  if (itemId <= MART_ULTRA) {
+    if (balls[itemId] >= BALL_CAPS[itemId]) return false;
+    balls[itemId]++;
+  } else if (itemId == MART_POTION) {
+    if (potions >= POTION_CAP) return false;
+    potions++;
+  } else if (itemId <= MART_RARECANDY) {
+    uint8_t vk = static_cast<uint8_t>(itemId - MART_PROTEIN);
+    if (vitamins[vk] >= VIT_CAPS[vk]) return false;
+    vitamins[vk]++;
+  } else if (itemId <= MART_LINK_CABLE) {
+    uint8_t ek = static_cast<uint8_t>(itemId - MART_FIRE_STONE);
+    if (evoStones[ek] >= EVO_ITEM_CAP) return false;
+    evoStones[ek]++;
+  } else {
+    uint8_t hk = static_cast<uint8_t>((itemId - MART_LEFTOVERS) + HELD_LEFTOVERS);
+    uint8_t bit = static_cast<uint8_t>(1U << hk);
+    if ((heldOwnedMask & bit) != 0) return false;
+    heldOwnedMask |= bit;
+    if (heldItem == HELD_NONE) heldItem = hk;
+  }
+  money -= cost;
+  sfxPlay(SFX_MEDAL);
+  save();
+  return true;
+}
+
+bool Pet::equipHeldItem(uint8_t item) {
+  if (item >= HELD_COUNT) return false;
+  if (item != HELD_NONE && (heldOwnedMask & (1U << item)) == 0) return false;
+  heldItem = item;
+  sfxPlay(SFX_TAP);
+  save();
+  return true;
+}
+
+bool Pet::consumeBattlePotion() {
+  if (potions == 0) return false;
+  potions--;
+  save();
+  return true;
+}
+
+int16_t Pet::tradeEvoTarget(int16_t dex, bool gorebyssHint) {
+  switch (dex) {
+    case 61:  return 186;  // Poliwhirl -> Politoed
+    case 64:  return 65;   // Kadabra -> Alakazam
+    case 67:  return 68;   // Machoke -> Machamp
+    case 75:  return 76;   // Graveler -> Golem
+    case 79:  return 199;  // Slowpoke -> Slowking
+    case 93:  return 94;   // Haunter -> Gengar
+    case 95:  return 208;  // Onix -> Steelix
+    case 117: return 230;  // Seadra -> Kingdra
+    case 123: return 212;  // Scyther -> Scizor
+    case 137: return 233;  // Porygon -> Porygon2
+    case 366: return gorebyssHint ? 368 : 367;  // Clamperl -> Huntail/Gorebyss
+    default:  return 0;
+  }
+}
+
+int16_t Pet::evoTargetForItem(uint8_t item) const {
+  if (isEgg() || item >= EVO_COUNT) return 0;
+  switch (item) {
+    case EVO_FIRE:
+      if (speciesId == 37) return 38;
+      if (speciesId == 58) return 59;
+      if (speciesId == 133) return 136;
+      return 0;
+    case EVO_WATER:
+      if (speciesId == 61) return 62;
+      if (speciesId == 90) return 91;
+      if (speciesId == 120) return 121;
+      if (speciesId == 133) return 134;
+      if (speciesId == 271) return 272;
+      return 0;
+    case EVO_THUNDER:
+      if (speciesId == 25) return 26;
+      if (speciesId == 133) return 135;
+      return 0;
+    case EVO_LEAF:
+      if (speciesId == 44) return 45;
+      if (speciesId == 70) return 71;
+      if (speciesId == 102) return 103;
+      if (speciesId == 274) return 275;
+      return 0;
+    case EVO_MOON:
+      if (speciesId == 30) return 31;
+      if (speciesId == 33) return 34;
+      if (speciesId == 35) return 36;
+      if (speciesId == 39) return 40;
+      if (speciesId == 44) return 182;
+      if (speciesId == 191) return 192;
+      if (speciesId == 300) return 301;
+      return 0;
+    case EVO_LINK:
+      return tradeEvoTarget(speciesId, isRegistered(367) && !isRegistered(368));
+    default:
+      return 0;
+  }
+}
+
+bool Pet::useEvoItem(uint8_t item) {
+  if (ceremony != CER_NONE || isEgg() || sleeping || item >= EVO_COUNT || evoStones[item] == 0) return false;
+  int16_t target = evoTargetForItem(item);
+  if (target < 1 || target > DEX_COUNT) return false;
+  evoStones[item]--;
+  prevSpeciesId = speciesId;
+  speciesId = target;
+  registerSpecies(speciesId);
+  checkMedals();
+  sfxPlay(SFX_EVOLVE);
+  evolveUntil = millis() + EVOLVE_ANIM_MS;
+  save();
+  return true;
+}
+
 void Pet::awardGymBadge(int8_t gymIdx) {
   if (gymIdx < 0 || gymIdx >= 24) return;
   uint32_t bit = (1u << gymIdx);
@@ -706,14 +846,32 @@ void Pet::awardGymBadge(int8_t gymIdx) {
     addBalls(BALL_ULTRA, 2);
     addVitamins(VIT_RARECANDY, 1);
     addVitamins(static_cast<uint8_t>(gymIdx % 3), 1);
+    addMoney(500);
     uint32_t regMask = 0xFFu << ((gymIdx / 8) * 8);
     if ((gymBadges & regMask) == regMask) addBalls(BALL_SHINY, 1);
   } else {
     addBalls(BALL_GREAT, 1);
     addVitamins(static_cast<uint8_t>(gymIdx % 3), 1);
+    addMoney(250);
   }
   if (trAtk < 100) trAtk++;
   if (trDef < 100) trDef++;
+  checkTrainerMedals();
+  save();
+}
+
+void Pet::recordE4Win(int8_t region, bool champion) {
+  if (region < 0 || region > 2) return;
+  if (champion) {
+    e4Cleared |= static_cast<uint8_t>(1U << region);
+    medals |= MED_CHAMPION;
+    addMoney(2000);
+    addBalls(BALL_SHINY, 1);
+    addVitamins(VIT_RARECANDY, 1);
+  } else {
+    addMoney(400);
+  }
+  checkMedals();
   checkTrainerMedals();
   save();
 }
@@ -893,6 +1051,8 @@ void Pet::playResult(uint16_t fullScore) {
   weight = burn > 0 ? burn : 0;
   if (score >= 5) heartUntil = millis() + HEART_MS;
   if (fullScore >= 10) addBalls(BALL_POKE, 1);
+  uint32_t earn = static_cast<uint32_t>(score) * 6U;
+  addMoney(earn > 150U ? 150U : earn);
   if (fullScore > gameHi) gameHi = fullScore;  // nuevo record
   addBond(2);
   registerCare();
@@ -912,6 +1072,7 @@ void Pet::memoryGameResult(uint8_t pairsMatched, bool cleared) {
     heartUntil = millis() + HEART_MS;
     addBalls(BALL_POKE, 1);
   }
+  addMoney(static_cast<uint32_t>(matched) * 12U + (cleared ? 60U : 0U));
   if (score > memHi) memHi = score;
   if (matched > 0) addBond(cleared ? 3 : 2);
   registerCare();
@@ -936,6 +1097,8 @@ uint8_t Pet::trainStrength(uint16_t hits) {
   joy = clamp100(joy + 6);
   if (hits >= 20) heartUntil = millis() + HEART_MS;
   if (hits >= 25) addBalls(BALL_POKE, 1);
+  uint32_t sEarn = static_cast<uint32_t>(hits) * 2U;
+  addMoney(sEarn > 120U ? 120U : sEarn);
   if (hits > strHi) strHi = hits;   // record de golpes
   addBond(2);
   registerCare();
@@ -960,8 +1123,11 @@ void Pet::battleResult(bool won, bool isBoss, bool isGym) {
     trAtk = nextAtk > 100U ? 100 : static_cast<uint8_t>(nextAtk);
     trDef = nextDef > 100U ? 100 : static_cast<uint8_t>(nextDef);
     if (!isGym) {
-      if (isBoss) addBalls(BALL_GREAT, 1);
-      else if (battleWins % 3U == 0) addBalls(BALL_POKE, 1);
+      if (isBoss) { addBalls(BALL_GREAT, 1); addMoney(200); }
+      else {
+        addMoney(60);
+        if (battleWins % 3U == 0) addBalls(BALL_POKE, 1);
+      }
     }
     if (isBoss) {
       addVitamins(static_cast<uint8_t>((battleWins / 5U) % 3U), 1);
@@ -1058,8 +1224,9 @@ void Pet::addSteps(uint32_t delta) {
     if (stepsToday >= g.req && !(stepGoalMask & g.bit)) {
       stepGoalMask |= g.bit;
       addBalls(static_cast<uint8_t>(gi), 1);
-      if (g.bit == STEP_GOAL_2K) addVitamins(VIT_CARBOS, 1);
-      if (g.bit == STEP_GOAL_5K) addVitamins(VIT_RARECANDY, 1);
+      if (g.bit == STEP_GOAL_500) addMoney(100);
+      if (g.bit == STEP_GOAL_2K) { addVitamins(VIT_CARBOS, 1); addMoney(250); }
+      if (g.bit == STEP_GOAL_5K) { addVitamins(VIT_RARECANDY, 1); addMoney(500); }
       if (!isEgg()) {
         joy = clamp100(joy + g.joy);
         addBond(g.bond);
@@ -1182,6 +1349,12 @@ void Pet::save() {
   prefs.putUShort("ctch", catchCount);
   prefs.putBytes("balls", balls, sizeof(balls));
   prefs.putBytes("vits", vitamins, sizeof(vitamins));
+  prefs.putUInt("money", money);
+  prefs.putUChar("pots", potions);
+  prefs.putBytes("evst", evoStones, sizeof(evoStones));
+  prefs.putUChar("hown", heldOwnedMask);
+  prefs.putUChar("held", heldItem);
+  prefs.putUChar("e4clr", e4Cleared);
   prefs.putUChar("wthk", weatherKind);
   prefs.putShort("wtht", weatherTempF);
   prefs.putUShort("wsr", sunriseMin);
@@ -1284,6 +1457,18 @@ void Pet::load() {
   } else {
     vitamins[VIT_PROTEIN] = 1; vitamins[VIT_IRON] = 1; vitamins[VIT_CARBOS] = 1; vitamins[VIT_RARECANDY] = 0;
   }
+  money = prefs.getUInt("money", 500U);
+  potions = prefs.getUChar("pots", 2);
+  if (potions > POTION_CAP) potions = POTION_CAP;
+  std::memset(evoStones, 0, sizeof(evoStones));
+  prefs.getBytes("evst", evoStones, sizeof(evoStones));
+  for (int i = 0; i < EVO_COUNT; i++) if (evoStones[i] > EVO_ITEM_CAP) evoStones[i] = EVO_ITEM_CAP;
+  heldOwnedMask = prefs.getUChar("hown", 0);
+  heldItem = prefs.getUChar("held", HELD_NONE);
+  if (heldItem >= HELD_COUNT || (heldItem != HELD_NONE && (heldOwnedMask & (1U << heldItem)) == 0)) {
+    heldItem = HELD_NONE;
+  }
+  e4Cleared = prefs.getUChar("e4clr", 0);
   weatherKind = prefs.getUChar("wthk", WTH_NONE);
   weatherTempF = prefs.getShort("wtht", 70);
   sunriseMin = prefs.getUShort("wsr", 360);

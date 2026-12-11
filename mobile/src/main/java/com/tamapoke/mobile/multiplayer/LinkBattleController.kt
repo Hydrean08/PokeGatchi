@@ -24,6 +24,10 @@ data class LinkFighter(
     val type2: Int = 18,
     val charges: Int = 2,
     val shiny: Boolean = false,
+    val status: Int = 0,
+    val sleepTurns: Int = 0,
+    val heldItem: Int = 0,
+    val sashUsed: Boolean = false,
 )
 
 data class LinkBattleUiState(
@@ -112,7 +116,7 @@ class LinkBattleController(
     private fun sendHello(p: LinkFighter, flatLv50: Boolean) {
         val cleanName = p.name.replace("|", "")
         val f = if (flatLv50) 1 else 0
-        transport?.send("HELLO|$cleanName|${p.speciesId}|${p.level}|${p.maxHp}|${p.atk}|${p.def}|${p.spe}|${p.type1}|${p.type2}|${if (p.shiny) 1 else 0}|$f")
+        transport?.send("HELLO|$cleanName|${p.speciesId}|${p.level}|${p.maxHp}|${p.atk}|${p.def}|${p.spe}|${p.type1}|${p.type2}|${if (p.shiny) 1 else 0}|$f|${p.heldItem}")
     }
 
     private fun onConnected(isHost: Boolean, peerName: String) {
@@ -185,6 +189,7 @@ class LinkBattleController(
             type2 = (parts[9].toIntOrNull() ?: 18).coerceIn(0, 18),
             charges = 2,
             shiny = (parts[10].toIntOrNull() ?: 0) != 0,
+            heldItem = (parts.getOrNull(12)?.toIntOrNull() ?: 0).coerceIn(0, 5),
         )
         var myFighter = state.player
         var flat = state.flatLv50
@@ -209,17 +214,22 @@ class LinkBattleController(
         var c = state.foe
         val hGuard = (hAct == TamaPokeEngine.ACTION_GUARD)
         val cGuard = (cAct == TamaPokeEngine.ACTION_GUARD)
+        val hQc = h.heldItem == 2 && kotlin.random.Random.nextInt(100) < 25
+        val cQc = c.heldItem == 2 && kotlin.random.Random.nextInt(100) < 25
+        val hSpe = if (h.status == 2) h.spe / 2 else h.spe
+        val cSpe = if (c.status == 2) c.spe / 2 else c.spe
         val hostFirst = when {
             hGuard && !cGuard -> true
             cGuard && !hGuard -> false
-            h.spe != c.spe -> h.spe >= c.spe
+            hQc != cQc -> hQc
+            hSpe != cSpe -> hSpe >= cSpe
             else -> true
         }
 
         val logs = mutableListOf<String>()
         fun applyStep(isHostActor: Boolean, act: Int) {
-            val atkF = if (isHostActor) h else c
-            val defF = if (isHostActor) c else h
+            var atkF = if (isHostActor) h else c
+            var defF = if (isHostActor) c else h
             val defGuard = if (isHostActor) cGuard else hGuard
             if (act == TamaPokeEngine.ACTION_GUARD) {
                 val heal = maxOf(5, atkF.maxHp / 10)
@@ -228,21 +238,52 @@ class LinkBattleController(
                 logs += "${atkF.name} guarded! +${heal}HP"
                 return
             }
+            if (atkF.status == 4) {
+                if (kotlin.random.Random.nextInt(4) == 0) atkF = atkF.copy(status = 0)
+                else { logs += "${atkF.name} is frozen!"; return }
+            } else if (atkF.status == 5) {
+                val left = maxOf(0, atkF.sleepTurns - 1)
+                if (left > 0) {
+                    atkF = atkF.copy(sleepTurns = left); if (isHostActor) h = atkF else c = atkF
+                    logs += "${atkF.name} is asleep!"; return
+                }
+                atkF = atkF.copy(status = 0, sleepTurns = 0)
+            } else if (atkF.status == 2 && kotlin.random.Random.nextInt(4) == 0) {
+                logs += "${atkF.name} is paralyzed!"; return
+            }
             val isSpec = act == TamaPokeEngine.ACTION_SPECIAL && atkF.charges > 0
             val nextChg = if (isSpec) atkF.charges - 1 else minOf(3, atkF.charges + 1)
-            val hit = PokeTypeChart.calcDamage(atkF.name, atkF.level, atkF.atk, atkF.spe, atkF.type1, atkF.type2, defF.def, defF.type1, defF.type2, defGuard, isSpec)
-            val newAtk = atkF.copy(charges = nextChg)
-            val newDef = defF.copy(hp = maxOf(0, defF.hp - hit.dmg))
-            if (isHostActor) { h = newAtk; c = newDef } else { c = newAtk; h = newDef }
-            logs += hit.log
+            val hit = PokeTypeChart.calcDamage(
+                atkF.name, atkF.level, atkF.atk, atkF.spe, atkF.type1, atkF.type2,
+                defF.def, defF.type1, defF.type2, defGuard, isSpec,
+                atkBurned = (atkF.status == 1), atkHeldItem = atkF.heldItem, defStatus = defF.status,
+            )
+            var finalDmg = hit.dmg; var sashHit = false
+            if (finalDmg >= defF.hp && defF.heldItem == 3 && !defF.sashUsed && defF.hp > 1) {
+                finalDmg = defF.hp - 1; sashHit = true
+            }
+            val defHp = maxOf(0, defF.hp - finalDmg)
+            val nextDefSt = if (defHp > 0 && defF.status == 0 && hit.newStatus != 0) hit.newStatus else defF.status
+            val nextSleep = if (nextDefSt == 5 && defF.status == 0) 1 + kotlin.random.Random.nextInt(2) else defF.sleepTurns
+            atkF = atkF.copy(charges = nextChg)
+            defF = defF.copy(hp = defHp, status = nextDefSt, sleepTurns = nextSleep, sashUsed = defF.sashUsed || sashHit)
+            if (isHostActor) { h = atkF; c = defF } else { c = atkF; h = defF }
+            logs += if (sashHit) "${atkF.name} -$finalDmg! Focus Sash!" else hit.log
         }
-
+        fun endTick(f: LinkFighter): LinkFighter {
+            if (f.hp <= 0) return f
+            var nextHp = f.hp
+            if (f.status == 1 || f.status == 3) nextHp = maxOf(0, nextHp - maxOf(1, f.maxHp / 8))
+            if (nextHp > 0 && f.heldItem == 1 && nextHp < f.maxHp) nextHp = minOf(f.maxHp, nextHp + maxOf(1, f.maxHp / 16))
+            return f.copy(hp = nextHp)
+        }
         applyStep(hostFirst, if (hostFirst) hAct else cAct)
         if (h.hp > 0 && c.hp > 0) applyStep(!hostFirst, if (hostFirst) cAct else hAct)
-        val winner = when { c.hp <= 0 -> 1; h.hp <= 0 -> 2; else -> 0 } // 1=host, 2=client
+        h = endTick(h); c = endTick(c)
+        val winner = when { c.hp <= 0 -> 1; h.hp <= 0 -> 2; else -> 0 }
         val log1 = (logs.getOrNull(0) ?: "").replace("|", "")
         val log2 = (logs.getOrNull(1) ?: "").replace("|", "")
-        transport?.send("TURN|${state.turn}|${h.hp}|${h.charges}|${c.hp}|${c.charges}|${if (hostFirst) 1 else 0}|$log1|$log2|$winner")
+        transport?.send("TURN|${state.turn}|${h.hp}|${h.charges}|${c.hp}|${c.charges}|${if (hostFirst) 1 else 0}|$log1|$log2|$winner|${h.status}|${c.status}")
         animateTurn(h, c, hostFirst, log1, log2, winner)
     }
 
@@ -255,8 +296,9 @@ class LinkBattleController(
         val log1 = parts[7]
         val log2 = parts[8]
         val winner = parts[9].toIntOrNull() ?: 0
-        // Client's player is host's foe (c) and client's foe is host (h)
-        animateTurn(state.player.copy(hp = cHp, charges = cChg), state.foe.copy(hp = hHp, charges = hChg), !hostFirst, log1, log2, winner)
+        val hSt = parts.getOrNull(10)?.toIntOrNull() ?: 0
+        val cSt = parts.getOrNull(11)?.toIntOrNull() ?: 0
+        animateTurn(state.player.copy(hp = cHp, charges = cChg, status = cSt), state.foe.copy(hp = hHp, charges = hChg, status = hSt), !hostFirst, log1, log2, winner)
     }
 
     private fun animateTurn(
@@ -325,7 +367,7 @@ class LinkBattleController(
             name = pet.name, speciesId = maxOf(1, pet.speciesId), level = lv,
             hp = maxHp, maxHp = maxHp, atk = atk, def = def, spe = spe,
             type1 = d?.type1 ?: 0, type2 = d?.type2 ?: 18,
-            charges = 2, shiny = pet.shiny,
+            charges = 2, shiny = pet.shiny, heldItem = pet.heldItem,
         )
     }
 }

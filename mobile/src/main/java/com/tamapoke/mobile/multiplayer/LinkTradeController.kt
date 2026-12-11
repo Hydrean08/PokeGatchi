@@ -142,7 +142,7 @@ class LinkTradeController(
     private fun parseOffer(p: List<String>): BoxMonEntry? {
         if (p.size < 12) return null
         val dex = p[1].toIntOrNull() ?: return null
-        if (dex !in 1..151) return null
+        if (dex !in 1..386) return null
         val ageMin = p[2].toIntOrNull() ?: 0
         val nick = p.getOrElse(12) { "" }.take(11)
         val spName = TamaPokeEngine.speciesName(dex)
@@ -170,7 +170,11 @@ class LinkTradeController(
         val ok = TamaPokeEngine.applyTrade(state.mySlot, incoming)
         closeTransportOnly()
         if (ok) {
-            publish(state.copy(phase = TradePhase.COMPLETED, tradedName = incoming.displayName, statusBanner = "Trade completed!"))
+            val resName = if (state.mySlot >= 0) TamaPokeEngine.readBoxSlot(state.mySlot)?.displayName
+                          else TamaPokeEngine.readPetSnapshot().name
+            val finalName = resName?.takeIf { it.isNotBlank() } ?: incoming.displayName
+            val evoNote = if (finalName != incoming.displayName) " & evolved into $finalName!" else "!"
+            publish(state.copy(phase = TradePhase.COMPLETED, tradedName = finalName, statusBanner = "Received $finalName$evoNote"))
             mainHandler.post { onTradeCommitted() }
         } else {
             publish(state.copy(phase = TradePhase.ERROR, statusBanner = "Could not apply trade on selected slot"))

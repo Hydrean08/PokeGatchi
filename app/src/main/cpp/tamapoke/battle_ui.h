@@ -67,6 +67,18 @@ static void drawMiniPokeball(int cx, int cy) {
   gfx->drawCircle(cx, cy, 2, UI_INK);
 }
 
+static void drawStatusTag(int x, int y, uint8_t st) {
+  if (st == BST_NONE) return;
+  static const char *const SL[6] = { "", "BRN", "PAR", "PSN", "FRZ", "SLP" };
+  static const uint16_t SC[6] = { 0, UI_BAR_BAD, UI_BAR_WARN, 0x9A73, 0x6EBD, 0x6A91 };
+  if (st > BST_SLEEP) return;
+  gfx->fillRoundRect(x, y, 26, 13, 3, SC[st]);
+  gfx->setTextColor(st == BST_PARALYZE ? UI_INK : UI_WHITE);
+  setSize(1);
+  setCur(x + 4, y + 3);
+  printT(SL[st]);
+}
+
 static void drawBallBtn(int x, int y, int w, int h, const char *tag, uint8_t cnt, uint8_t pct, uint16_t bg, uint16_t fg) {
   bool has = cnt > 0;
   gfx->fillRoundRect(x, y, w, h, 10, has ? bg : UI_TRACK);
@@ -103,7 +115,7 @@ void renderBattle() {
   snprintf(fHead, sizeof(fHead), "%s%s Lv.%u",
            battle.foe.shiny ? "*" : "", dexName(battle.foe.speciesId), battle.foe.level);
   int fHeadX = centerX(fHead, 2);
-  if (battle.gymIndex < 0 && pet.isRegistered(battle.foe.speciesId)) {
+  if (battle.gymIndex < 0 && battle.e4Region < 0 && pet.isRegistered(battle.foe.speciesId)) {
     drawMiniPokeball(fHeadX - 12, 32);
   }
   gfx->setTextColor(bNight ? UI_INK_NIGHT : UI_INK);
@@ -113,7 +125,7 @@ void renderBattle() {
 
   const char *fType = TYPE_NAMES[battle.foe.type1];
   int fBadgeW = textW(fType, 1) + 14;
-  bool hasTag = battle.isBoss || battle.gymIndex >= 0;
+  bool hasTag = battle.isBoss || battle.gymIndex >= 0 || battle.e4Region >= 0;
   int fBadgeX = hasTag ? (CX - fBadgeW - 4) : (CX - fBadgeW / 2);
   gfx->fillRoundRect(fBadgeX, 46, fBadgeW, 14, 4, TYPE_COLORS[battle.foe.type1]);
   gfx->setTextColor(UI_WHITE);
@@ -121,12 +133,13 @@ void renderBattle() {
   setCur(fBadgeX + 7, 49);
   printT(fType);
   if (hasTag) {
-    const char *tag = battle.gymIndex >= 0 ? "GYM" : "BOSS";
-    gfx->fillRoundRect(CX + 4, 46, 42, 14, 4, battle.gymIndex >= 0 ? 0x4C98 : UI_BAR_BAD);
+    const char *tag = battle.e4Region >= 0 ? "E4" : (battle.gymIndex >= 0 ? "GYM" : "BOSS");
+    gfx->fillRoundRect(CX + 4, 46, 42, 14, 4, battle.e4Region >= 0 ? 0x7A93 : (battle.gymIndex >= 0 ? 0x4C98 : UI_BAR_BAD));
     gfx->setTextColor(UI_WHITE);
-    setCur(CX + 13, 49);
+    setCur(CX + (42 - textW(tag, 1)) / 2 + 4, 49);
     printT(tag);
   }
+  drawStatusTag(hasTag ? (CX + 50) : (fBadgeX + fBadgeW + 4), 46, battle.foe.status);
   drawBattleHpBar(128 + UI_DX, 64, 210, 14, battle.foe.hp, battle.foe.maxHp);
 
   int px = 132 + UI_DX + (battle.playerAnimAtk ? 24 : 0) - (battle.playerAnimHurt ? 10 : 0);
@@ -150,6 +163,7 @@ void renderBattle() {
   setSize(2);
   setCur(58 + UI_DX, 243);
   printT(pHead);
+  drawStatusTag(318 + UI_DX, 244, battle.player.status);
 
   for (int i = 0; i < 3; i++) {
     int cx = 360 + UI_DX + i * 18, cy = 250;
@@ -223,7 +237,14 @@ void battleTap(int16_t x, int16_t y) {
       }
     } else if (y >= 328 && y <= 378) {
       if (x >= 86 + UI_DX && x <= 226 + UI_DX) {
-        if (pet.energy >= 10) {
+        if (battle.phase == B_VICTORY && battle.e4Region >= 0 && battle.e4Round < 4) {
+          if (battle.advanceEliteFour(pet, millis())) {
+            battleFoePmd.unload();
+            battleFoePmd.load(battle.foe.speciesId, false);
+          } else {
+            closeBattle();
+          }
+        } else if (pet.energy >= 10) {
           if (battle.gymIndex >= 0) startGymBattle((battle.gymIndex + 1) % KANTO_GYM_COUNT);
           else startBattle();
         } else {

@@ -28,10 +28,14 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,11 +54,13 @@ import com.tamapoke.mobile.engine.TamaPokeEngine
 import com.tamapoke.mobile.multiplayer.LinkBattleUiState
 import com.tamapoke.mobile.multiplayer.LinkMode
 import com.tamapoke.mobile.multiplayer.LinkTradeUiState
+import com.tamapoke.mobile.ui.components.HabitatSceneCanvas
 import com.tamapoke.mobile.ui.components.PixelSprite
 import com.tamapoke.mobile.ui.components.StatMeter
 import com.tamapoke.mobile.ui.components.TypePairRow
 import com.tamapoke.mobile.ui.components.statusBarColor
 import com.tamapoke.mobile.ui.theme.TamaColors
+import java.util.Calendar
 
 @Composable
 private fun BattleArena(
@@ -86,17 +92,20 @@ private fun BattleArena(
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (battle.foeRegistered && battle.gymIndex < 0) {
+                        if (battle.foeRegistered && battle.gymIndex < 0 && battle.e4Region < 0) {
                             MiniPokeballIcon()
                         }
                         Text("${if (battle.foeShiny) "*" else ""}${battle.foeName}  Lv.${battle.foeLevel}", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = TamaColors.InkDark)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (battle.gymIndex >= 0) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (battle.e4Region >= 0) {
+                            Text("E4 ${battle.e4Round + 1}/5", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF7D53B8)).padding(horizontal = 6.dp, vertical = 2.dp))
+                        } else if (battle.gymIndex >= 0) {
                             Text("GYM", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(TamaColors.CobaltBlue).padding(horizontal = 6.dp, vertical = 2.dp))
                         } else if (battle.isBoss) {
                             Text("BOSS", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(TamaColors.CrimsonBad).padding(horizontal = 6.dp, vertical = 2.dp))
                         }
+                        BattleStatusBadge(battle.foeStatus)
                         TypePairRow(battle.foeType1, battle.foeType2)
                     }
                 }
@@ -105,14 +114,32 @@ private fun BattleArena(
             }
         }
 
+        var sceneMs by remember { mutableLongStateOf(0L) }
+        LaunchedEffect(Unit) { while (true) withFrameMillis { sceneMs = it } }
+        val cal = remember { Calendar.getInstance() }
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        val minuteOfDay = hour * 60 + cal.get(Calendar.MINUTE)
+        val skyNight = if (pet.weatherKind > 0) (minuteOfDay < pet.sunriseMin || minuteOfDay >= pet.sunsetMin + 45)
+                       else (hour < 6 || hour >= 20)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(210.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .border(2.dp, TamaColors.InkDark, RoundedCornerShape(20.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF7BC0EB), Color(0xFFDDF0FA), Color(0xFF5FB45A)))),
+                .border(2.dp, TamaColors.InkDark, RoundedCornerShape(20.dp)),
         ) {
+            HabitatSceneCanvas(
+                biome = battle.foeBiome,
+                hour = hour,
+                night = skyNight,
+                timeMs = sceneMs,
+                modifier = Modifier.fillMaxSize(),
+                weatherKind = pet.weatherKind,
+                sunriseMin = pet.sunriseMin,
+                sunsetMin = pet.sunsetMin,
+                holiday = pet.holiday,
+                minuteOfDay = minuteOfDay,
+            )
             val pOffX = (if (battle.playerAnimAtk) 18 else 0) - (if (battle.playerAnimHurt) 10 else 0)
             val fOffX = -(if (battle.foeAnimAtk) 18 else 0) + (if (battle.foeAnimHurt) 10 else 0)
             PixelSprite(playerSprite, Modifier.size(116.dp).align(Alignment.BottomStart).padding(start = 26.dp, bottom = 16.dp).offset(x = pOffX.dp))
@@ -122,7 +149,17 @@ private fun BattleArena(
         Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("${pet.name}  Lv.${battle.playerLevel}", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = TamaColors.InkDark)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("${pet.name}  Lv.${battle.playerLevel}", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = TamaColors.InkDark)
+                        BattleStatusBadge(battle.playerStatus)
+                        if (battle.playerHeldItem > 0) {
+                            Text(
+                                TamaPokeEngine.HELD_NAMES.getOrElse(battle.playerHeldItem) { "" },
+                                fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TamaColors.CobaltBlue,
+                                modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(TamaColors.CreamBg).padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Charge", fontSize = 11.sp, color = TamaColors.InkMuted)
                         repeat(3) { i ->
@@ -146,6 +183,24 @@ private fun BattleArena(
         }
         BattleControls(pet, battle, pType, effTag, onRefresh)
     }
+}
+
+@Composable
+fun BattleStatusBadge(status: Int) {
+    val tag = TamaPokeEngine.STATUS_TAGS.getOrElse(status) { "" }
+    if (tag.isEmpty()) return
+    val bg = when (status) {
+        1 -> TamaColors.CrimsonBad
+        2 -> TamaColors.AmberWarn
+        3 -> Color(0xFF9A4EC4)
+        4 -> Color(0xFF4CAEE3)
+        else -> Color(0xFF6B5391)
+    }
+    val fg = if (status == 2) TamaColors.InkDark else Color.White
+    Text(
+        tag, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = fg,
+        modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(bg).padding(horizontal = 5.dp, vertical = 1.dp),
+    )
 }
 
 @Composable
@@ -202,18 +257,29 @@ private fun BattleControls(
                     }
                 }
             }
+            val e4Next = battle.e4Region >= 0 && battle.isVictory && battle.e4Round < 4
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = {
-                        if (pet.energy >= 10) {
-                            if (battle.gymIndex >= 0) TamaPokeEngine.startGymBattle((battle.gymIndex + 1) % 24)
-                            else TamaPokeEngine.startBattle()
-                        } else TamaPokeEngine.closeBattle()
+                        when {
+                            e4Next -> TamaPokeEngine.advanceEliteFour()
+                            battle.e4Region >= 0 -> if (pet.energy >= 10) TamaPokeEngine.startEliteFour(battle.e4Region) else TamaPokeEngine.closeBattle()
+                            pet.energy >= 10 -> if (battle.gymIndex >= 0) TamaPokeEngine.startGymBattle((battle.gymIndex + 1) % 24) else TamaPokeEngine.startBattle()
+                            else -> TamaPokeEngine.closeBattle()
+                        }
                         onRefresh()
                     },
                     modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = TamaColors.EmeraldOk),
-                ) { Text(if (battle.gymIndex >= 0) "NEXT GYM" else "NEXT FIGHT", fontWeight = FontWeight.ExtraBold) }
+                    colors = ButtonDefaults.buttonColors(containerColor = if (e4Next) Color(0xFF7D53B8) else TamaColors.EmeraldOk),
+                ) {
+                    val nextLbl = when {
+                        e4Next -> "NEXT E4 (${battle.e4Round + 2}/5)"
+                        battle.e4Region >= 0 -> "REMATCH E4"
+                        battle.gymIndex >= 0 -> "NEXT GYM"
+                        else -> "NEXT FIGHT"
+                    }
+                    Text(nextLbl, fontWeight = FontWeight.ExtraBold)
+                }
                 OutlinedButton(
                     onClick = { TamaPokeEngine.closeBattle(); onRefresh() },
                     modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(14.dp),
@@ -237,16 +303,25 @@ private fun BattleControls(
             Text(lbl, fontWeight = FontWeight.ExtraBold, color = Color.White)
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = { TamaPokeEngine.battleAction(TamaPokeEngine.ACTION_GUARD); onRefresh() },
             enabled = ready, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp),
+            contentPadding = PaddingValues(horizontal = 6.dp),
             colors = ButtonDefaults.buttonColors(containerColor = TamaColors.AmberWarn),
-        ) { Text("GUARD (+HP)", fontWeight = FontWeight.Bold, color = TamaColors.InkDark) }
+        ) { Text("GUARD", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TamaColors.InkDark) }
+        Button(
+            onClick = { TamaPokeEngine.battleAction(TamaPokeEngine.ACTION_POTION); onRefresh() },
+            enabled = ready && pet.potions > 0 && battle.playerHp < battle.playerMaxHp,
+            modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp),
+            contentPadding = PaddingValues(horizontal = 6.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = TamaColors.EmeraldOk),
+        ) { Text("POTION (${pet.potions})", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
         OutlinedButton(
             onClick = { TamaPokeEngine.closeBattle(); onRefresh() },
-            modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp),
-        ) { Text("RUN", fontWeight = FontWeight.Bold, color = TamaColors.InkDark) }
+            modifier = Modifier.weight(0.8f).height(50.dp), shape = RoundedCornerShape(14.dp),
+            contentPadding = PaddingValues(horizontal = 6.dp),
+        ) { Text("RUN", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TamaColors.InkDark) }
     }
 }
 
@@ -270,7 +345,7 @@ fun BattleScreen(
 ) {
     when {
         tradeState.isActive -> LinkTradeArena(tradeState, onTradeSelectSlot, onTradeToggleAccept, onTradeQuit)
-        linkState.isActive -> LinkBattleArena(linkState, playerSprite, onLinkAction, onLinkQuit)
+        linkState.isActive -> LinkBattleArena(linkState, pet, playerSprite, onLinkAction, onLinkQuit)
         battle.isOpen -> BattleArena(pet, battle, playerSprite, foeSprite, onRefresh)
         else -> BattleLobby(pet, playerSprite, onOpenLink, onOpenTrade, onOpenGuide, onRefresh)
     }
@@ -288,6 +363,11 @@ private fun BattleLobby(
     val detail = remember(pet.speciesId) { TamaPokeEngine.readDexDetail(pet.speciesId) }
     val bossIn = 5 - (pet.battleStreak % 5)
     val canFight = !pet.isEgg && !pet.sleeping && pet.energy >= 10 && pet.ceremony == 0
+    var showMart by remember { mutableStateOf(false) }
+
+    if (showMart) {
+        PokeMartSheet(pet = pet, onDismiss = { showMart = false }, onRefresh = onRefresh)
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().background(TamaColors.CreamBg).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -295,7 +375,14 @@ private fun BattleLobby(
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Battle Arena", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.InkDark)
-            GuideInfoButton(onClick = onOpenGuide)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = { showMart = true },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(10.dp),
+                ) { Text("Mart • ₽${pet.money}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = TamaColors.CobaltBlue) }
+                GuideInfoButton(onClick = onOpenGuide)
+            }
         }
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -332,6 +419,10 @@ private fun BattleLobby(
                     "Balls — Poké: ${pet.pokeBalls}/15  •  Great: ${pet.greatBalls}/10  •  Ultra: ${pet.ultraBalls}/5  •  Shiny: ${pet.shinyBalls}/3",
                     fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TamaColors.InkMuted,
                 )
+                Text(
+                    "Held: ${TamaPokeEngine.HELD_NAMES.getOrElse(pet.heldItem) { "None" }}  •  Hyper Potions: ${pet.potions}/15",
+                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = TamaColors.CobaltBlue,
+                )
             }
         }
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
@@ -359,6 +450,33 @@ private fun BattleLobby(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = if (won) TamaColors.TrackBeige else TamaColors.CobaltBlue),
                         ) { Text(if (won) "Rematch" else "Challenge", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (won) TamaColors.InkDark else Color.White) }
+                    }
+                }
+            }
+        }
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val clearedRegions = Integer.bitCount(pet.e4Cleared and 0x7)
+                Text("Elite Four & Champion ($clearedRegions/3)", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF7D53B8))
+                Text("5-round endurance gauntlet with HP/status carry-over. Beat a Champion for +₽2000, +1 Shiny Ball, +1 Rare Candy & the Champion Ribbon.", fontSize = 12.sp, color = TamaColors.InkMuted)
+                listOf("Kanto", "Johto", "Hoenn").forEachIndexed { rIdx, rName ->
+                    val regionBadges = (pet.gymBadges shr (rIdx * 8)) and 0xFF
+                    val unlocked = regionBadges == 0xFF
+                    val cleared = (pet.e4Cleared and (1 shl rIdx)) != 0
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("$rName League${if (cleared) "  •  CHAMPION" else ""}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (cleared) TamaColors.EmeraldOk else TamaColors.InkDark)
+                            Text(
+                                if (unlocked) TamaPokeEngine.E4_TRAINERS[rIdx].joinToString(" → ") else "Requires all 8 $rName Gym Badges (${Integer.bitCount(regionBadges)}/8)",
+                                fontSize = 11.sp, color = TamaColors.InkMuted,
+                            )
+                        }
+                        Button(
+                            onClick = { TamaPokeEngine.startEliteFour(rIdx); onRefresh() },
+                            enabled = canFight && unlocked,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = if (cleared) TamaColors.TrackBeige else Color(0xFF7D53B8)),
+                        ) { Text(if (cleared) "Rematch" else "Enter", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (cleared) TamaColors.InkDark else Color.White) }
                     }
                 }
             }

@@ -58,6 +58,10 @@ private val GUIDE_SECTIONS = listOf(
                 "Keep Food, Joy, Energy, and Hygiene healthy (0–100). Each species loves 1 Favorite Berry (Red, Blue, or Green: +35 Food, +10 Joy, +2 Bond). Tap pixel poop piles to sweep (+20 Hygiene, +1 Bond) or tap Clean. Sleep speeds Energy recovery.",
             ),
             GuideItem(
+                "Evolution Stones & Trade Evolutions",
+                "Evolve branch/stone species (Eevee → Flareon/Vaporeon/Jolteon, Pikachu, Growlithe, Poliwhirl, Gloom, etc.) using Fire, Water, Thunder, Leaf, or Moon/Sun Stones from the Poké Mart. Trade-evolution species (Kadabra, Machoke, Graveler, Haunter, Onix, Scyther, Seadra, Porygon, Poliwhirl, Slowpoke) evolve automatically on 2P Link Trade—or solo with a Link Cable from the Mart.",
+            ),
+            GuideItem(
                 "Evolution & 3-Day Farewell",
                 "Care slip-ups (stats ≤10) delay evolution by +1 Lv each; evolving requires all 4 stats ≥40. Final-form Pokémon aged 3+ days can take a Farewell (stored in Box, blesses next egg, +1 Shiny Ball) or Stay together forever.",
             ),
@@ -100,16 +104,20 @@ private val GUIDE_SECTIONS = listOf(
                 "Battle stats and damage scale with Level (up to Lv.100 math), Attack/Defense ratio, 18-type effectiveness (0×–4×), 1.5× STAB, and 1/16 crits. Dual-type Pokémon auto-use whichever type hits harder for their Special move.",
             ),
             GuideItem(
-                "Turns & Charges",
-                "TACKLE builds +1 Charge (max 3, Power 40). Signature Type Special spends 1 Charge (Power 40 / 65 / 85 by level). GUARD goes first, halves incoming damage, heals +10% HP, and grants +1 Charge.",
+                "Turns, Charges & Hyper Potions",
+                "TACKLE builds +1 Charge (max 3, Power 40). Signature Type Special spends 1 Charge (Power 40 / 65 / 85 by level) and has a ~20% chance to inflict Burn, Paralyze, Poison, Freeze, or Sleep. GUARD heals +10% HP & +1 Charge. Hyper Potion heals 60 HP (or half Max HP) in solo battles.",
             ),
             GuideItem(
-                "24 League Gyms & Bosses",
-                "Challenge Brock→Giovanni (Kanto), Falkner→Clair (Johto), and Roxanne→Wallace (Hoenn). Wild Bosses appear every 5-win battle streak.",
+                "Status Effects & Held Gear",
+                "Burn halves ATK and drains HP; Poison drains HP each turn; Paralyze can stun (25%); Freeze thaws or blocks moves; Sleep skips 1–2 turns (types like Fire/Ice/Electric/Poison/Steel resist their own status). Equip Leftovers, Quick Claw, Focus Sash, Scope Lens, or Choice Band from the Poké Mart for solo & 2P Link battles.",
             ),
             GuideItem(
-                "Time-of-Day & Live Weather Spawns",
-                "Set City/ZIP in Settings for keyless Open-Meteo weather. Wild spawns weight ~70% toward matching time/weather types, and Ghost/Dark non-Boss Pokémon only appear at Night or in Fog. Loved weather halves Joy drain.",
+                "24 League Gyms & Elite Four",
+                "Challenge Brock→Giovanni (Kanto), Falkner→Clair (Johto), and Roxanne→Wallace (Hoenn). Earning all 8 badges in a region unlocks its 5-round Elite Four & Champion gauntlet (HP & status carry over between rounds!) for the Champion Ribbon, +₽2,000, +1 Shiny Ball, and +1 Rare Candy.",
+            ),
+            GuideItem(
+                "Time-of-Day, Biomes & Weather",
+                "Set City/ZIP in Settings for keyless Open-Meteo weather. Battle arenas adapt dynamically to the foe/partner's natural biome, real clock, and live weather. Non-Boss Ghost/Dark Pokémon only appear at Night or in Fog; loved weather halves Joy drain.",
             ),
         ),
     ),
@@ -123,6 +131,10 @@ private val GUIDE_SECTIONS = listOf(
             GuideItem(
                 "Vitamins & Rare Candy (Feed Menu)",
                 "Protein (+10 ATK EV, cap 10), Iron (+10 DEF EV, cap 10), Carbos (+10 SPD EV, cap 10), and Rare Candy (+1 Level, cap 5). Earned from Gym Badges/rematches, Boss wins (Rare Candy on 10-win streaks), 7-day Streaks, and 2K/5K daily steps.",
+            ),
+            GuideItem(
+                "Poké Dollars (₽) & Poké Mart",
+                "Earn Poké Dollars from daily first care (+₽150), minigames, battles (+₽60 wild, +₽200 Boss), Gym wins (+₽250–500), Elite Four (+₽2,000 Champion), and step milestones. Spend ₽ in the Poké Mart (Home banner or Battle Lobby) on Poké Balls, Hyper Potions, Vitamins, Rare Candy, Evolution Stones, Link Cables, and Held Gear.",
             ),
             GuideItem(
                 "Steps & Daily Goals",
@@ -139,7 +151,7 @@ private val GUIDE_SECTIONS = listOf(
             ),
             GuideItem(
                 "2P Link Battle & Trading",
-                "Connect two phones/tablets over the same Wi-Fi LAN or paired Bluetooth in Battle to PvP or trade. Host can toggle Flat Lv.50 Rules to scale both fighters to Lv.50 for even matches.",
+                "Connect two phones/tablets over the same Wi-Fi LAN or paired Bluetooth in Battle to PvP (complete with status effects, Held Gear, and optional Flat Lv.50 Rules) or trade across all 386 species. Trade-evolution Pokémon evolve right after a Link Trade!",
             ),
             GuideItem(
                 "Watch Sync & Sprite Packs",

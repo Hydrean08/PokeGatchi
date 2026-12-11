@@ -30,10 +30,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,17 +45,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tamapoke.mobile.engine.PetSnapshot
 import com.tamapoke.mobile.engine.PokeTypeUi
 import com.tamapoke.mobile.engine.TamaPokeEngine
 import com.tamapoke.mobile.multiplayer.LinkBattleUiState
 import com.tamapoke.mobile.multiplayer.LinkMode
 import com.tamapoke.mobile.multiplayer.LinkPhase
 import com.tamapoke.mobile.multiplayer.PeerDevice
+import com.tamapoke.mobile.ui.components.HabitatSceneCanvas
 import com.tamapoke.mobile.ui.components.PixelSprite
 import com.tamapoke.mobile.ui.components.StatMeter
 import com.tamapoke.mobile.ui.components.TypePairRow
 import com.tamapoke.mobile.ui.components.statusBarColor
 import com.tamapoke.mobile.ui.theme.TamaColors
+import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,6 +141,7 @@ fun LinkLobbySheet(
 @Composable
 fun LinkBattleArena(
     state: LinkBattleUiState,
+    pet: PetSnapshot,
     playerSprite: Bitmap?,
     onAction: (Int) -> Unit,
     onExit: () -> Unit,
@@ -163,17 +170,45 @@ fun LinkBattleArena(
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("${if (state.foe.shiny) "*" else ""}${state.foe.name}  Lv.${state.foe.level}", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = TamaColors.InkDark)
-                    TypePairRow(state.foe.type1, state.foe.type2)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (state.foe.heldItem > 0) {
+                            Text(
+                                TamaPokeEngine.HELD_NAMES.getOrElse(state.foe.heldItem) { "" },
+                                fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TamaColors.CobaltBlue,
+                                modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(TamaColors.TrackBeige).padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
+                        BattleStatusBadge(state.foe.status)
+                        TypePairRow(state.foe.type1, state.foe.type2)
+                    }
                 }
                 val fPct = if (state.foe.maxHp > 0) state.foe.hp * 100 / state.foe.maxHp else 0
                 StatMeter("OPPONENT HP", state.foe.hp, state.foe.maxHp, statusBarColor(fPct))
             }
         }
+        var sceneMs by remember { mutableLongStateOf(0L) }
+        LaunchedEffect(Unit) { while (true) withFrameMillis { sceneMs = it } }
+        val cal = remember { Calendar.getInstance() }
+        val hour = cal.get(Calendar.HOUR_OF_DAY)
+        val minuteOfDay = hour * 60 + cal.get(Calendar.MINUTE)
+        val skyNight = if (pet.weatherKind > 0) (minuteOfDay < pet.sunriseMin || minuteOfDay >= pet.sunsetMin + 45)
+                       else (hour < 6 || hour >= 20)
         Box(
             modifier = Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(20.dp))
-                .border(2.dp, TamaColors.InkDark, RoundedCornerShape(20.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF7BC0EB), Color(0xFFDDF0FA), Color(0xFF5FB45A)))),
+                .border(2.dp, TamaColors.InkDark, RoundedCornerShape(20.dp)),
         ) {
+            HabitatSceneCanvas(
+                biome = pet.biome,
+                hour = hour,
+                night = skyNight,
+                timeMs = sceneMs,
+                modifier = Modifier.fillMaxSize(),
+                weatherKind = pet.weatherKind,
+                sunriseMin = pet.sunriseMin,
+                sunsetMin = pet.sunsetMin,
+                holiday = pet.holiday,
+                minuteOfDay = minuteOfDay,
+            )
             val pOffX = (if (state.playerAnimAtk) 18 else 0) - (if (state.playerAnimHurt) 10 else 0)
             val fOffX = -(if (state.foeAnimAtk) 18 else 0) + (if (state.foeAnimHurt) 10 else 0)
             PixelSprite(playerSprite, Modifier.size(116.dp).align(Alignment.BottomStart).padding(start = 26.dp, bottom = 14.dp).offset(x = pOffX.dp))
@@ -190,8 +225,18 @@ private fun LinkPlayerHud(
     Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = TamaColors.CardWhite)) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("${state.player.name}  Lv.${state.player.level}  (T${state.turn})", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = TamaColors.InkDark)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("${state.player.name}  Lv.${state.player.level}  (T${state.turn})", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = TamaColors.InkDark)
+                    BattleStatusBadge(state.player.status)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (state.player.heldItem > 0) {
+                        Text(
+                            TamaPokeEngine.HELD_NAMES.getOrElse(state.player.heldItem) { "" },
+                            fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TamaColors.CobaltBlue,
+                            modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(TamaColors.TrackBeige).padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
                     Text("Charge", fontSize = 11.sp, color = TamaColors.InkMuted)
                     repeat(3) { i ->
                         Box(

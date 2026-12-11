@@ -187,6 +187,8 @@ bool wearPrefsMergeBlob(const uint8_t *remoteData, size_t remoteLen, bool remote
   }
   mergeOrU32(dst, src, "gbdg");
   mergeOrU32(dst, src, "tmed");
+  writeVal<uint8_t>(dst, "e4clr", readU8(dst, "e4clr", 0) | readU8(src, "e4clr", 0));
+  writeVal<uint8_t>(dst, "hown", readU8(dst, "hown", 0) | readU8(src, "hown", 0));
 
   uint32_t lWthTs = readU32(dst, "wthts", 0), rWthTs = readU32(src, "wthts", 0);
   if (rWthTs > lWthTs) {
@@ -229,7 +231,7 @@ bool wearPrefsMergeBlob(const uint8_t *remoteData, size_t remoteLen, bool remote
              "bond", "tatk", "tdef", "tspe", "gatk", "gdef", "gspe", "sleep",
              "nick", "seen", "strk", "cday", "medal", "mstone", "shy", "eshy",
              "stpk", "eggT2", "eggr", "crack", "mist", "lend", "bk", "bstr", "stpr", "stps",
-             "favd", "boxcnt", "boxbin", "balls", "vits", "mutms"
+             "favd", "boxcnt", "boxbin", "balls", "vits", "money", "pots", "evst", "held", "mutms"
          }) {
       auto it = src.find(k);
       if (it != src.end()) dst[k] = it->second;

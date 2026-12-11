@@ -364,6 +364,13 @@ int main() {
     rp.putBytes("dexsh", rSh, sizeof(rSh));
     uint8_t rVits[4] = { 3, 2, 4, 1 };
     rp.putBytes("vits", rVits, sizeof(rVits));
+    rp.putUChar("e4clr", 0x01);
+    rp.putUChar("hown", 0x06);
+    rp.putUShort("money", 1350);
+    rp.putUChar("pots", 4);
+    uint8_t rEv[6] = { 1, 0, 2, 0, 0, 1 };
+    rp.putBytes("evst", rEv, sizeof(rEv));
+    rp.putUChar("held", HELD_QUICK_CLAW);
     rp.end();
   }
   wearPrefsMarkMutated(baseMut + 1000);
@@ -405,6 +412,14 @@ int main() {
     uint8_t mVits[4] = {};
     assert(mp.getBytes("vits", mVits, sizeof(mVits)) == sizeof(mVits));
     assert(mVits[0] == 3 && mVits[1] == 2 && mVits[2] == 4 && mVits[3] == 1);
+    assert((mp.getUChar("e4clr", 0) & 0x01) != 0);
+    assert((mp.getUChar("hown", 0) & 0x06) == 0x06);
+    assert(mp.getUShort("money", 0) == 1350);
+    assert(mp.getUChar("pots", 0) == 4);
+    uint8_t mEv[6] = {};
+    assert(mp.getBytes("evst", mEv, sizeof(mEv)) == sizeof(mEv));
+    assert(mEv[0] == 1 && mEv[2] == 2 && mEv[5] == 1);
+    assert(mp.getUChar("held", 0) == HELD_QUICK_CLAW);
     mp.end();
   }
   assert(wearPrefsGetMutatedMs() == baseMut + 1000);
@@ -596,6 +611,70 @@ int main() {
     assert(ballMon.balls[BALL_POKE] == 6);
     ballMon.trainStrength(25);
     assert(ballMon.balls[BALL_POKE] == 7);
+
+    // v1.24.0 regressions: Poke Mart, Evo Stones, Held Gear, Trade Evos, Potions, Elite Four
+    Pet v24;
+    v24.speciesId = 25;  // Pikachu
+    v24.ageMinutes = 6000U;  // Lv.101 -> Lv.100 combat cap
+    v24.money = 2200;
+    assert(v24.buyMartItem(MART_THUNDER_STONE));
+    assert(v24.money == 1600 && v24.evoStones[EVO_THUNDER] == 1);
+    assert(v24.buyMartItem(MART_LEFTOVERS));
+    assert(v24.money == 100 && (v24.heldOwnedMask & (1U << HELD_LEFTOVERS)) != 0);
+    assert(v24.heldItem == HELD_LEFTOVERS);
+    assert(!v24.buyMartItem(MART_LEFTOVERS));  // unique held gear / broke -> refuses
+    assert(v24.buyMartItem(MART_POKE));        // money 100 -> buys 1 Poke Ball
+    assert(v24.money == 0 && !v24.buyMartItem(MART_POKE));  // now broke -> refuses
+    assert(!v24.equipHeldItem(HELD_CHOICE_BAND));  // unowned -> refuses
+    assert(v24.useEvoItem(EVO_THUNDER) && v24.speciesId == 26 && v24.evoStones[EVO_THUNDER] == 0);
+    assert(v24.isRegistered(26));
+
+    // Trade evolution in Box via applyTrade (Haunter 93 -> Gengar 94)
+    BoxMon tradeIn{};
+    tradeIn.speciesId = 93;
+    tradeIn.ageMinutes = 600U;
+    v24.boxUsed = 1;
+    v24.box[0].speciesId = 1;
+    assert(v24.applyTrade(0, tradeIn));
+    assert(v24.box[0].speciesId == 94 && v24.isRegistered(94));
+
+    // Elite Four requires all 8 regional badges; clearing 5 rounds grants Champion rewards
+    BattleState e4Sim;
+    assert(!e4Sim.startEliteFour(v24, 0, 1000U));  // no Kanto badges -> refused
+    v24.gymBadges = 0xFFu;
+    v24.trAtk = 100;
+    v24.trDef = 100;
+    v24.trSpe = 100;
+    assert(e4Sim.startEliteFour(v24, 0, 1000U) && e4Sim.e4Region == 0 && e4Sim.e4Round == 0);
+    assert(e4Sim.catchChancePct(v24, BALL_POKE) == 0);
+    uint32_t moneyBefore = v24.money;
+    uint8_t shinyBefore = v24.balls[BALL_SHINY];
+    uint8_t candyBefore = v24.vitamins[VIT_RARECANDY];
+    e4Sim.player.hp = 10;
+    e4Sim.player.status = BST_BURN;
+    v24.potions = 10;
+    e4Sim.chooseAction(BACT_POTION, v24, 1000U);
+    assert(e4Sim.player.hp >= 10U + e4Sim.player.maxHp / 2U && e4Sim.player.status == BST_NONE && v24.potions == 9);
+    for (int r = 0; r < 5; r++) {
+      uint32_t t = 2000U + static_cast<uint32_t>(r) * 20000U;
+      while (e4Sim.phase != B_VICTORY && e4Sim.phase != B_DEFEAT) {
+        if (e4Sim.phase == B_INPUT) {
+          BattleAction act = (e4Sim.player.hp < e4Sim.player.maxHp / 2U && v24.potions > 0) ? BACT_POTION
+                           : (e4Sim.player.charges > 0 ? BACT_SPECIAL : BACT_TACKLE);
+          e4Sim.chooseAction(act, v24, t);
+        }
+        t += 1500U;
+        e4Sim.update(v24, t);
+      }
+      assert(e4Sim.phase == B_VICTORY);
+      assert(!e4Sim.canCatch);
+      if (r < 4) assert(e4Sim.advanceEliteFour(v24, t + 100U));
+    }
+    assert((v24.e4Cleared & 1U) != 0);
+    assert((v24.medals & MED_CHAMPION) != 0);
+    assert(v24.money == moneyBefore + 3600U);  // 4*400 + 2000
+    assert(v24.balls[BALL_SHINY] == shinyBefore + 1);
+    assert(v24.vitamins[VIT_RARECANDY] == candyBefore + 1);
   }
 
   std::remove((std::string(olderDir) + "/tamapoke_nvs.bin").c_str());

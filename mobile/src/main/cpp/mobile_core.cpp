@@ -172,6 +172,41 @@ bool mobileUseVitamin(uint8_t kind) {
   return ok;
 }
 
+bool mobileBuyMartItem(int itemId) {
+  if (!gInit || itemId < 0) return false;
+  bool ok = gPet.buyMartItem(static_cast<uint8_t>(itemId));
+  if (ok) {
+    markLocalMutation();
+    wearPrefsFlush();
+  } else {
+    sfxPlay(SFX_DENY);
+  }
+  return ok;
+}
+
+bool mobileEquipHeldItem(int item) {
+  if (!gInit || item < 0) return false;
+  bool ok = gPet.equipHeldItem(static_cast<uint8_t>(item));
+  if (ok) {
+    markLocalMutation();
+    wearPrefsFlush();
+  }
+  return ok;
+}
+
+bool mobileUseEvoItem(int item) {
+  if (!gInit || item < 0) return false;
+  bool ok = gPet.useEvoItem(static_cast<uint8_t>(item));
+  if (ok) {
+    ensureActiveMon();
+    markLocalMutation();
+    wearPrefsFlush();
+  } else {
+    sfxPlay(SFX_DENY);
+  }
+  return ok;
+}
+
 void mobilePlayQuick() {
   gPet.play();
   markLocalMutation();
@@ -489,6 +524,31 @@ bool mobileStartGymBattle(int gymIdx) {
   return true;
 }
 
+bool mobileStartEliteFour(int region) {
+  if (!gInit || gPet.isEgg() || gPet.sleeping || gPet.ceremony != CER_NONE || gPet.energy < 10) {
+    sfxPlay(SFX_DENY);
+    return false;
+  }
+  ensureActiveMon();
+  if (!gBattle.startEliteFour(gPet, static_cast<int8_t>(region), millis())) {
+    sfxPlay(SFX_DENY);
+    return false;
+  }
+  gFoePmd.unload();
+  gFoePmd.load(static_cast<uint16_t>(gBattle.foe.speciesId), false);
+  sfxPlay(SFX_TAP);
+  return true;
+}
+
+bool mobileAdvanceEliteFour() {
+  if (!gInit || !gBattle.isOpen()) return false;
+  if (!gBattle.advanceEliteFour(gPet, millis())) return false;
+  gFoePmd.unload();
+  gFoePmd.load(static_cast<uint16_t>(gBattle.foe.speciesId), false);
+  sfxPlay(SFX_TAP);
+  return true;
+}
+
 bool mobileCatchBattleFoe(int ballKind) {
   if (!gInit || !gBattle.isOpen()) return false;
   bool ok = gBattle.tryCatchFoe(gPet, static_cast<uint8_t>(ballKind < 0 ? 0 : ballKind));
@@ -499,7 +559,7 @@ bool mobileCatchBattleFoe(int ballKind) {
 
 void mobileBattleAction(int act) {
   if (!gBattle.isOpen()) return;
-  if (act < 0 || act > 2) return;
+  if (act < 0 || act > 3) return;
   gBattle.chooseAction(static_cast<BattleAction>(act), gPet, millis());
   if (gPet.savePending() || gBattle.phase == B_VICTORY || gBattle.phase == B_DEFEAT) {
     gPet.flushSave();
@@ -513,9 +573,9 @@ void mobileCloseBattle() {
   gFoePmd.unload();
 }
 
-void mobileFillPetState(int32_t out[70]) {
+void mobileFillPetState(int32_t out[82]) {
   if (!out) return;
-  std::memset(out, 0, 70 * sizeof(int32_t));
+  std::memset(out, 0, 82 * sizeof(int32_t));
   if (!gInit) return;
 
   out[0] = gPet.speciesId;
@@ -592,13 +652,25 @@ void mobileFillPetState(int32_t out[70]) {
   out[67] = gPet.vitamins[VIT_IRON];
   out[68] = gPet.vitamins[VIT_CARBOS];
   out[69] = gPet.vitamins[VIT_RARECANDY];
+  out[70] = static_cast<int32_t>(gPet.money);
+  out[71] = gPet.potions;
+  for (int i = 0; i < EVO_COUNT; i++) out[72 + i] = gPet.evoStones[i];
+  out[78] = gPet.heldOwnedMask;
+  out[79] = gPet.heldItem;
+  out[80] = gPet.e4Cleared;
+  int32_t usableEvoMask = 0;
+  for (int i = 0; i < EVO_COUNT; i++) {
+    if (gPet.evoTargetForItem(static_cast<uint8_t>(i)) > 0) usableEvoMask |= (1 << i);
+  }
+  out[81] = usableEvoMask;
 }
 
-void mobileFillBattleState(int32_t out[31]) {
+void mobileFillBattleState(int32_t out[38]) {
   if (!out) return;
-  std::memset(out, 0, 31 * sizeof(int32_t));
+  std::memset(out, 0, 38 * sizeof(int32_t));
   out[0] = gBattle.phase;
   out[23] = -1;
+  out[35] = -1;
   if (!gBattle.isOpen()) return;
   out[1] = gBattle.isBoss ? 1 : 0;
   out[2] = gBattle.player.speciesId;
@@ -630,7 +702,14 @@ void mobileFillBattleState(int32_t out[31]) {
   out[27] = gBattle.catchChancePct(gPet, BALL_GREAT);
   out[28] = gBattle.catchChancePct(gPet, BALL_ULTRA);
   out[29] = gBattle.catchChancePct(gPet, BALL_SHINY);
-  out[30] = (gBattle.gymIndex < 0 && gPet.isRegistered(gBattle.foe.speciesId)) ? 1 : 0;
+  out[30] = (gBattle.gymIndex < 0 && gBattle.e4Region < 0 && gPet.isRegistered(gBattle.foe.speciesId)) ? 1 : 0;
+  out[31] = gBattle.player.status;
+  out[32] = gBattle.foe.status;
+  out[33] = gBattle.player.heldItem;
+  out[34] = gBattle.foe.heldItem;
+  out[35] = gBattle.e4Region;
+  out[36] = gBattle.e4Round;
+  out[37] = (gBattle.foe.speciesId >= 1 && gBattle.foe.speciesId <= DEX_COUNT) ? DEX_TBL[gBattle.foe.speciesId].biome : 0;
 }
 
 void mobileFillDexSummary(int32_t out[386]) {

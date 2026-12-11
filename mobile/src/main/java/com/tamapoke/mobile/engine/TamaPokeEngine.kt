@@ -25,6 +25,15 @@ object TamaPokeEngine {
     const val ACTION_TACKLE = 0
     const val ACTION_SPECIAL = 1
     const val ACTION_GUARD = 2
+    const val ACTION_POTION = 3
+
+    val HELD_NAMES = listOf("None", "Leftovers", "Quick Claw", "Focus Sash", "Scope Lens", "Choice Band")
+    val STATUS_TAGS = listOf("", "BRN", "PAR", "PSN", "FRZ", "SLP")
+    val E4_TRAINERS = listOf(
+        listOf("Lorelei", "Bruno", "Agatha", "Lance", "Champion Mewtwo"),
+        listOf("Will", "Koga", "Bruno", "Karen", "Champion Tyranitar"),
+        listOf("Sidney", "Phoebe", "Glacia", "Drake", "Champion Metagross"),
+    )
 
     val LANG_LABELS = listOf("ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO", "NL")
     val MEDAL_LABELS = listOf("Lv.10", "Lv.25", "Lv.50", "Fav Berry", "7d Streak", "Max Bond", "Final Form", "Fit")
@@ -117,6 +126,9 @@ object TamaPokeEngine {
     fun feedBerry(color: Int) = nativeFeedBerry(color)
     fun feedCandy() = nativeFeedCandy()
     fun useVitamin(kind: Int): Boolean = nativeUseVitamin(kind)
+    fun buyMartItem(id: Int): Boolean = nativeBuyMartItem(id)
+    fun equipHeldItem(item: Int): Boolean = nativeEquipHeldItem(item)
+    fun useEvoItem(item: Int): Boolean = nativeUseEvoItem(item)
     fun playQuick() = nativePlayQuick()
     fun playBallResult(score: Int) = nativePlayBallResult(score)
     fun memoryGameResult(matched: Int, cleared: Boolean) = nativeMemoryGameResult(matched, cleared)
@@ -174,6 +186,8 @@ object TamaPokeEngine {
 
     fun startBattle(): Boolean = nativeStartBattle()
     fun startGymBattle(gymIdx: Int): Boolean = nativeStartGymBattle(gymIdx)
+    fun startEliteFour(region: Int): Boolean = nativeStartEliteFour(region)
+    fun advanceEliteFour(): Boolean = nativeAdvanceEliteFour()
     fun catchBattleFoe(ballKind: Int = 0): Boolean = nativeCatchBattleFoe(ballKind)
     fun battleAction(action: Int) = nativeBattleAction(action)
     fun closeBattle() = nativeCloseBattle()
@@ -190,7 +204,7 @@ object TamaPokeEngine {
 
     fun readPetSnapshot(): PetSnapshot {
         val a = nativeGetPetState() ?: return PetSnapshot()
-        if (a.size < 70) return PetSnapshot()
+        if (a.size < 82) return PetSnapshot()
         val f = a[43]
         return PetSnapshot(
             speciesId = a[0], level = a[1], fullness = a[2], joy = a[3], energy = a[4],
@@ -208,6 +222,9 @@ object TamaPokeEngine {
             eggRegion = a[60], installedRegionsMask = a[61],
             pokeBalls = a[62], greatBalls = a[63], ultraBalls = a[64], shinyBalls = a[65],
             protein = a[66], iron = a[67], carbos = a[68], rareCandy = a[69],
+            money = a[70], potions = a[71],
+            evoStones = List(6) { a[72 + it] },
+            heldOwnedMask = a[78], heldItem = a[79], e4Cleared = a[80], usableEvoMask = a[81],
             eggCracks = a[28], eggRarity = a[29], ceremony = a[30],
             awaitingStarter = a[31] != 0, isEgg = a[32] != 0, sleeping = a[33] != 0,
             shiny = a[34] != 0, eating = a[35] != 0, showHeart = a[36] != 0,
@@ -228,7 +245,7 @@ object TamaPokeEngine {
 
     fun readBattleSnapshot(): BattleSnapshot {
         val a = nativeGetBattleState() ?: return BattleSnapshot()
-        if (a.size < 31) return BattleSnapshot()
+        if (a.size < 38) return BattleSnapshot()
         return BattleSnapshot(
             phase = a[0], isBoss = a[1] != 0, playerSpeciesId = a[2], playerLevel = a[3],
             playerHp = a[4], playerMaxHp = a[5], playerType1 = a[6], playerType2 = a[7],
@@ -240,6 +257,9 @@ object TamaPokeEngine {
             specialEffX4 = a[22], gymIndex = a[23], canCatch = a[24] != 0, caught = a[25] != 0,
             pokeCatchPct = a[26], greatCatchPct = a[27], ultraCatchPct = a[28], shinyCatchPct = a[29],
             foeRegistered = a[30] != 0,
+            playerStatus = a[31], foeStatus = a[32],
+            playerHeldItem = a[33], foeHeldItem = a[34],
+            e4Region = a[35], e4Round = a[36], foeBiome = a[37],
             foeName = if (a[10] in 1..386) nativeGetSpeciesName(a[10]) else "",
             logLine = nativeGetBattleLog(),
         )
@@ -355,4 +375,9 @@ object TamaPokeEngine {
     private external fun nativeReloadFromDisk()
     private external fun nativeMergeSave(data: ByteArray, remoteIsNewer: Boolean): Boolean
     private external fun nativeMergeSaveToDir(filesDir: String, data: ByteArray, remoteIsNewer: Boolean): Boolean
+    private external fun nativeBuyMartItem(id: Int): Boolean
+    private external fun nativeEquipHeldItem(item: Int): Boolean
+    private external fun nativeUseEvoItem(item: Int): Boolean
+    private external fun nativeStartEliteFour(region: Int): Boolean
+    private external fun nativeAdvanceEliteFour(): Boolean
 }

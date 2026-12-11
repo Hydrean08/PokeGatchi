@@ -49,6 +49,21 @@ constexpr KantoGym KANTO_GYMS[KANTO_GYM_COUNT] = {
     { "WALLACE",  "Rain",     350, 52 },
 };
 
+constexpr EliteFourFoe E4_ROSTER[3][5] = {
+    {
+        { "LORELEI", 131, 52 }, { "BRUNO", 68, 53 }, { "AGATHA", 94, 54 },
+        { "LANCE", 149, 56 },   { "CHAMPION", 150, 60 },
+    },
+    {
+        { "WILL", 178, 52 },    { "KOGA", 169, 53 }, { "BRUNO", 237, 54 },
+        { "KAREN", 197, 56 },   { "CHAMPION", 248, 60 },
+    },
+    {
+        { "SIDNEY", 359, 52 },  { "PHOEBE", 356, 53 }, { "GLACIA", 365, 54 },
+        { "DRAKE", 373, 56 },   { "CHAMPION", 376, 60 },
+    },
+};
+
 static bool regionAllowedForMask(int16_t d, uint8_t mask) {
   if (d <= 151) return true;
   if (d <= 251) return (mask & 2) != 0;
@@ -152,17 +167,19 @@ uint16_t calcDamage(const BattleFighter &atkF, const BattleFighter &defF,
   if (effX4 == 0) return 0;
 
   uint16_t lv = atkF.level < 1U ? 1U : (atkF.level > 100U ? 100U : atkF.level);
-  float atkRatio = static_cast<float>(atkF.atk) / static_cast<float>(std::max<uint16_t>(5, defF.def));
+  uint16_t effAtk = (atkF.status == BST_BURN) ? std::max<uint16_t>(5, atkF.atk / 2U) : atkF.atk;
+  float atkRatio = static_cast<float>(effAtk) / static_cast<float>(std::max<uint16_t>(5, defF.def));
   float dmg = (((2.0f * static_cast<float>(lv) / 5.0f + 2.0f) * static_cast<float>(power) * atkRatio) / 50.0f) + 2.0f;
 
   if (moveType == atkF.type1 || (atkF.type2 < T_COUNT && moveType == atkF.type2)) {
     dmg *= 1.5f;
   }
   dmg *= static_cast<float>(effX4) / 4.0f;
-
+  if (atkF.heldItem == HELD_CHOICE_BAND) dmg *= 1.25f;
   if (defF.guarding) dmg *= 0.5f;
 
-  if (random(16) == 0) {
+  int critDenom = (atkF.heldItem == HELD_SCOPE_LENS) ? 8 : 16;
+  if (random(critDenom) == 0) {
     dmg *= 1.5f;
     *critOut = true;
   }
@@ -171,9 +188,54 @@ uint16_t calcDamage(const BattleFighter &atkF, const BattleFighter &defF,
   int finalDmg = static_cast<int>(dmg + 0.5f);
   return static_cast<uint16_t>(finalDmg < 1 ? 1 : finalDmg);
 }
+
+const char *statusShortName(uint8_t st) {
+  switch (st) {
+    case BST_BURN:     return "BRN";
+    case BST_PARALYZE: return "PAR";
+    case BST_POISON:   return "PSN";
+    case BST_FREEZE:   return "FRZ";
+    case BST_SLEEP:    return "SLP";
+    default:           return "";
+  }
+}
+
+uint8_t maybeInflictStatus(BattleFighter &defF, uint8_t moveType) {
+  if (defF.hp == 0 || defF.status != BST_NONE || random(100) >= 20) return BST_NONE;
+  uint8_t next = BST_NONE;
+  if (moveType == T_FIRE && defF.type1 != T_FIRE && defF.type2 != T_FIRE) next = BST_BURN;
+  else if (moveType == T_ELECTRIC && defF.type1 != T_ELECTRIC && defF.type2 != T_ELECTRIC &&
+           defF.type1 != T_GROUND && defF.type2 != T_GROUND) next = BST_PARALYZE;
+  else if (moveType == T_POISON && defF.type1 != T_POISON && defF.type2 != T_POISON &&
+           defF.type1 != T_STEEL && defF.type2 != T_STEEL) next = BST_POISON;
+  else if (moveType == T_ICE && defF.type1 != T_ICE && defF.type2 != T_ICE) next = BST_FREEZE;
+  else if (moveType == T_GRASS && defF.type1 != T_GRASS && defF.type2 != T_GRASS) next = BST_SLEEP;
+  if (next != BST_NONE) {
+    defF.status = next;
+    defF.sleepTurns = (next == BST_SLEEP) ? static_cast<uint8_t>(1 + random(2)) : 0;
+  }
+  return next;
+}
+
+void tickEndOfTurn(BattleFighter &f) {
+  if (f.hp == 0) return;
+  if (f.status == BST_BURN || f.status == BST_POISON) {
+    uint16_t dot = std::max<uint16_t>(1, f.maxHp / 8U);
+    f.hp = (dot >= f.hp) ? 0 : static_cast<uint16_t>(f.hp - dot);
+  }
+  if (f.hp > 0 && f.heldItem == HELD_LEFTOVERS && f.hp < f.maxHp) {
+    uint16_t heal = std::max<uint16_t>(1, f.maxHp / 16U);
+    f.hp = std::min<uint16_t>(f.maxHp, f.hp + heal);
+  }
+}
 }  // namespace
 
 const KantoGym *getKantoGyms() { return KANTO_GYMS; }
+
+const EliteFourFoe *getEliteFourFoe(int8_t region, int8_t round) {
+  if (region < 0 || region > 2 || round < 0 || round > 4) return nullptr;
+  return &E4_ROSTER[region][round];
+}
 
 void BattleState::start(const Pet &pet, uint32_t nowMs) {
   *this = BattleState{};
@@ -195,6 +257,7 @@ void BattleState::start(const Pet &pet, uint32_t nowMs) {
   player.type2 = pt.t2;
   player.charges = 2;
   player.shiny = pet.shiny;
+  player.heldItem = pet.heldItem;
 
   foe.speciesId = pickFoeSpecies(pet, isBoss, player.speciesId);
   int lvlOffset = isBoss ? 2 : static_cast<int>(random(4)) - 2;
@@ -243,6 +306,7 @@ void BattleState::startGym(const Pet &pet, int8_t gIdx, uint32_t nowMs) {
   player.type2 = pt.t2;
   player.charges = 2;
   player.shiny = pet.shiny;
+  player.heldItem = pet.heldItem;
 
   foe.speciesId = gym.speciesId;
   foe.level = gym.level;
@@ -264,8 +328,74 @@ void BattleState::startGym(const Pet &pet, int8_t gIdx, uint32_t nowMs) {
   std::snprintf(logLine, sizeof(logLine), "GYM %s sends %s!", gym.leader, dexName(foe.speciesId));
 }
 
+static void initE4Foe(BattleFighter &foe, const EliteFourFoe &e4, int8_t round) {
+  foe = BattleFighter{};
+  foe.speciesId = e4.speciesId;
+  foe.level = e4.level;
+  const DexEntry &fd = DEX_TBL[foe.speciesId];
+  uint16_t scalePct = (round == 4) ? 112U : 108U;
+  uint8_t tr = static_cast<uint8_t>(40 + round * 5);
+  foe.maxHp = static_cast<uint16_t>(((2U * fd.bHp + 15U) * foe.level / 100U + foe.level + 10U) * scalePct / 100U);
+  foe.hp = foe.maxHp;
+  uint32_t lv = foe.level;
+  uint32_t ev = (static_cast<uint32_t>(tr) * 63U) / 100U;
+  foe.atk = static_cast<uint16_t>((((2U * fd.bAtk + 23U + ev) * lv) / 100U + 5U) * scalePct / 100U);
+  foe.def = static_cast<uint16_t>((((2U * fd.bDef + 23U + ev) * lv) / 100U + 5U) * scalePct / 100U);
+  foe.spe = static_cast<uint16_t>((((2U * fd.bSpe + 23U + ev) * lv) / 100U + 5U) * scalePct / 100U);
+  TypePair ft = dexTypes(foe.speciesId);
+  foe.type1 = ft.t1;
+  foe.type2 = ft.t2;
+  foe.charges = 2;
+  foe.heldItem = (round == 4) ? HELD_LEFTOVERS : (round == 3 ? HELD_SCOPE_LENS : HELD_NONE);
+}
+
+bool BattleState::startEliteFour(const Pet &pet, int8_t region, uint32_t nowMs) {
+  if (pet.isEgg() || pet.speciesId < 1 || pet.speciesId > DEX_COUNT) return false;
+  if (region < 0 || region > 2) return false;
+  if (((pet.gymBadges >> (region * 8)) & 0xFFu) != 0xFFu) return false;
+  *this = BattleState{};
+  e4Region = region;
+  e4Round = 0;
+  isBoss = true;
+  player.speciesId = pet.speciesId;
+  player.level = pet.level();
+  player.maxHp = calcMaxHp(player.speciesId, player.level);
+  player.hp = player.maxHp;
+  player.atk = std::max<uint16_t>(5, pet.atkStat());
+  player.def = std::max<uint16_t>(5, pet.defStat());
+  player.spe = std::max<uint16_t>(5, pet.speStat());
+  TypePair pt = dexTypes(player.speciesId);
+  player.type1 = pt.t1;
+  player.type2 = pt.t2;
+  player.charges = 2;
+  player.shiny = pet.shiny;
+  player.heldItem = pet.heldItem;
+
+  const EliteFourFoe &e4 = E4_ROSTER[region][0];
+  initE4Foe(foe, e4, 0);
+  phase = B_INPUT;
+  phaseUntil = nowMs;
+  std::snprintf(logLine, sizeof(logLine), "E4 %s sends %s!", e4.trainer, dexName(foe.speciesId));
+  return true;
+}
+
+bool BattleState::advanceEliteFour(const Pet &pet, uint32_t nowMs) {
+  if (phase != B_VICTORY || e4Region < 0 || e4Round >= 4) return false;
+  e4Round++;
+  rewardApplied = false;
+  canCatch = false;
+  caught = false;
+  player.guarding = false;
+  const EliteFourFoe &e4 = E4_ROSTER[e4Region][e4Round];
+  initE4Foe(foe, e4, e4Round);
+  phase = B_INPUT;
+  phaseUntil = nowMs;
+  std::snprintf(logLine, sizeof(logLine), "%s sends %s! (%d/5)", e4.trainer, dexName(foe.speciesId), e4Round + 1);
+  return true;
+}
+
 uint8_t BattleState::catchChancePct(const Pet &pet, uint8_t ballKind) const {
-  if (gymIndex >= 0 || foe.speciesId < 1 || foe.speciesId > DEX_COUNT) return 0;
+  if (gymIndex >= 0 || e4Region >= 0 || foe.speciesId < 1 || foe.speciesId > DEX_COUNT) return 0;
   if (ballKind == BALL_SHINY) return foe.shiny ? 100 : 0;
   const DexEntry &fd = DEX_TBL[foe.speciesId];
   int base = 55;
@@ -282,7 +412,7 @@ uint8_t BattleState::catchChancePct(const Pet &pet, uint8_t ballKind) const {
 }
 
 bool BattleState::tryCatchFoe(Pet &pet, uint8_t ballKind) {
-  if (phase != B_VICTORY || gymIndex >= 0 || !canCatch || caught || ballKind >= BALL_COUNT) return false;
+  if (phase != B_VICTORY || gymIndex >= 0 || e4Region >= 0 || !canCatch || caught || ballKind >= BALL_COUNT) return false;
   if (pet.boxUsed >= BOX_CAPACITY) { canCatch = false; return false; }
   if (ballKind == BALL_SHINY && !foe.shiny) {
     sfxPlay(SFX_DENY);
@@ -336,15 +466,34 @@ void BattleState::chooseAction(BattleAction act, Pet &pet, uint32_t nowMs) {
     std::snprintf(logLine, sizeof(logLine), "Need charge! Use TACKLE/GUARD");
     return;
   }
+  if (act == BACT_POTION) {
+    if (!pet.consumeBattlePotion()) {
+      sfxPlay(SFX_DENY);
+      std::snprintf(logLine, sizeof(logLine), "No Potions left!");
+      return;
+    }
+  }
   playerAct = act;
   foeAct = pickFoeAction();
   player.guarding = (playerAct == BACT_GUARD);
   foe.guarding = (foeAct == BACT_GUARD);
 
-  if (playerAct == BACT_GUARD && foeAct != BACT_GUARD) playerFirst = true;
-  else if (foeAct == BACT_GUARD && playerAct != BACT_GUARD) playerFirst = false;
-  else if (player.spe != foe.spe) playerFirst = (player.spe > foe.spe);
-  else playerFirst = (random(2) == 0);
+  bool pPri = (playerAct == BACT_GUARD || playerAct == BACT_POTION);
+  bool fPri = (foeAct == BACT_GUARD || foeAct == BACT_POTION);
+  if (pPri != fPri) {
+    playerFirst = pPri;
+  } else {
+    bool pQc = (player.heldItem == HELD_QUICK_CLAW) && (random(100) < 25);
+    bool fQc = (foe.heldItem == HELD_QUICK_CLAW) && (random(100) < 25);
+    if (pQc != fQc) {
+      playerFirst = pQc;
+    } else {
+      uint16_t pSpe = (player.status == BST_PARALYZE) ? (player.spe / 2U) : player.spe;
+      uint16_t fSpe = (foe.status == BST_PARALYZE) ? (foe.spe / 2U) : foe.spe;
+      if (pSpe != fSpe) playerFirst = (pSpe > fSpe);
+      else playerFirst = (random(2) == 0);
+    }
+  }
 
   phase = B_FIRST_ACT;
   executeTurnStep(playerFirst, playerFirst ? playerAct : foeAct, nowMs);
@@ -358,6 +507,16 @@ void BattleState::executeTurnStep(bool actorIsPlayer, uint8_t act, uint32_t nowM
   playerAnimAtk = playerAnimHurt = foeAnimAtk = foeAnimHurt = false;
   phaseUntil = nowMs + TURN_ANIM_MS;
 
+  if (act == BACT_POTION) {
+    uint16_t heal = std::max<uint16_t>(20, atkF.maxHp / 2U);
+    atkF.hp = std::min<uint16_t>(atkF.maxHp, atkF.hp + heal);
+    atkF.status = BST_NONE;
+    atkF.sleepTurns = 0;
+    sfxPlay(SFX_MEDAL);
+    std::snprintf(logLine, sizeof(logLine), "Potion! +%uHP cured", heal);
+    return;
+  }
+
   if (act == BACT_GUARD) {
     uint16_t heal = std::max<uint16_t>(5, atkF.maxHp / 10);
     atkF.hp = std::min<uint16_t>(atkF.maxHp, atkF.hp + heal);
@@ -365,6 +524,28 @@ void BattleState::executeTurnStep(bool actorIsPlayer, uint8_t act, uint32_t nowM
     sfxPlay(SFX_TAP);
     std::snprintf(logLine, sizeof(logLine), "%s guarded! +%uHP",
                   actorIsPlayer ? "You" : dexName(foe.speciesId), heal);
+    return;
+  }
+
+  const char *who = actorIsPlayer ? "You" : dexName(foe.speciesId);
+  if (atkF.status == BST_FREEZE) {
+    if (random(4) == 0) atkF.status = BST_NONE;
+    else {
+      sfxPlay(SFX_DENY);
+      std::snprintf(logLine, sizeof(logLine), "%s is frozen!", who);
+      return;
+    }
+  } else if (atkF.status == BST_SLEEP) {
+    if (atkF.sleepTurns > 0) atkF.sleepTurns--;
+    if (atkF.sleepTurns > 0) {
+      sfxPlay(SFX_DENY);
+      std::snprintf(logLine, sizeof(logLine), "%s is asleep!", who);
+      return;
+    }
+    atkF.status = BST_NONE;
+  } else if (atkF.status == BST_PARALYZE && random(4) == 0) {
+    sfxPlay(SFX_DENY);
+    std::snprintf(logLine, sizeof(logLine), "%s is paralyzed!", who);
     return;
   }
 
@@ -382,23 +563,34 @@ void BattleState::executeTurnStep(bool actorIsPlayer, uint8_t act, uint32_t nowM
   uint8_t effX4 = 4;
   bool crit = false;
   uint16_t dmg = calcDamage(atkF, defF, moveType, power, &effX4, &crit);
+  bool sashed = false;
+  if (dmg >= defF.hp && defF.heldItem == HELD_FOCUS_SASH && !defF.sashUsed && defF.hp > 1) {
+    dmg = static_cast<uint16_t>(defF.hp - 1);
+    defF.sashUsed = true;
+    sashed = true;
+  }
   defF.hp = (dmg >= defF.hp) ? 0 : static_cast<uint16_t>(defF.hp - dmg);
+  uint8_t newSt = (act == BACT_SPECIAL && dmg > 0) ? maybeInflictStatus(defF, moveType) : BST_NONE;
 
   if (actorIsPlayer) { playerAnimAtk = true; foeAnimHurt = (dmg > 0); }
   else { foeAnimAtk = true; playerAnimHurt = (dmg > 0); }
 
+  const char *stTag = (newSt != BST_NONE) ? statusShortName(newSt) : "";
   if (effX4 == 0) {
     sfxPlay(SFX_DENY);
     std::snprintf(logLine, sizeof(logLine), "%s: NO EFFECT!", moveName);
+  } else if (sashed) {
+    sfxPlay(SFX_MEDAL);
+    std::snprintf(logLine, sizeof(logLine), "%s -%u! Focus Sash!", moveName, dmg);
   } else if (effX4 >= 8) {
     sfxPlay(SFX_MEDAL);
-    std::snprintf(logLine, sizeof(logLine), "%s SUPER! -%u%s", moveName, dmg, crit ? " CRIT" : "");
+    std::snprintf(logLine, sizeof(logLine), "%s SUPER! -%u%s %s", moveName, dmg, crit ? " CRIT" : "", stTag);
   } else if (effX4 <= 2) {
     sfxPlay(SFX_PLAY);
-    std::snprintf(logLine, sizeof(logLine), "%s weak... -%u", moveName, dmg);
+    std::snprintf(logLine, sizeof(logLine), "%s weak -%u %s", moveName, dmg, stTag);
   } else {
     sfxPlay(SFX_PLAY);
-    std::snprintf(logLine, sizeof(logLine), "%s hits! -%u%s", moveName, dmg, crit ? " CRIT" : "");
+    std::snprintf(logLine, sizeof(logLine), "%s hits! -%u%s %s", moveName, dmg, crit ? " CRIT" : "", stTag);
   }
 }
 
@@ -414,7 +606,11 @@ void BattleState::update(Pet &pet, uint32_t nowMs) {
   } else {
     playerAnimAtk = playerAnimHurt = foeAnimAtk = foeAnimHurt = false;
     player.guarding = foe.guarding = false;
-    phase = B_INPUT;
+    tickEndOfTurn(player);
+    tickEndOfTurn(foe);
+    if (player.hp == 0) finishBattle(false, pet);
+    else if (foe.hp == 0) finishBattle(true, pet);
+    else phase = B_INPUT;
   }
 }
 
@@ -424,24 +620,29 @@ void BattleState::finishBattle(bool won, Pet &pet) {
   bool firstBadge = (gymIndex >= 0) && ((pet.gymBadges & (1u << gymIndex)) == 0);
   if (!rewardApplied) {
     rewardApplied = true;
-    pet.battleResult(won, isBoss, gymIndex >= 0);
+    pet.battleResult(won, isBoss, gymIndex >= 0 || e4Region >= 0);
     if (won && gymIndex >= 0) {
       pet.awardGymBadge(gymIndex);
+    } else if (won && e4Region >= 0) {
+      pet.recordE4Win(e4Region, e4Round == 4);
     }
   }
   if (won) {
-    canCatch = (gymIndex < 0 && pet.boxUsed < BOX_CAPACITY);
+    canCatch = (gymIndex < 0 && e4Region < 0 && pet.boxUsed < BOX_CAPACITY);
     sfxPlay(SFX_MEDAL);
-    if (gymIndex >= 0) {
+    if (e4Region >= 0) {
+      if (e4Round == 4) std::snprintf(logLine, sizeof(logLine), "CHAMPION! +2000P +Shiny");
+      else std::snprintf(logLine, sizeof(logLine), "Beat %s! Next E4 (%d/5)", E4_ROSTER[e4Region][e4Round].trainer, e4Round + 2);
+    } else if (gymIndex >= 0) {
       std::snprintf(logLine, sizeof(logLine),
                     firstBadge ? "%s Badge! +2 Ultra" : "%s Win! +1 Great",
                     KANTO_GYMS[gymIndex].badge);
     } else if (isBoss) {
-      std::snprintf(logLine, sizeof(logLine), "BOSS WIN! +1 Great Ball");
+      std::snprintf(logLine, sizeof(logLine), "BOSS WIN! +200P +1 Great");
     } else if (pet.battleWins % 3U == 0) {
-      std::snprintf(logLine, sizeof(logLine), "WIN! +10XP +1 Poke Ball");
+      std::snprintf(logLine, sizeof(logLine), "WIN! +60P +1 Poke Ball");
     } else {
-      std::snprintf(logLine, sizeof(logLine), "WIN! +10XP +2ATK");
+      std::snprintf(logLine, sizeof(logLine), "WIN! +60P +2ATK");
     }
   } else {
     canCatch = false;

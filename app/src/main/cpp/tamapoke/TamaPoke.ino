@@ -2953,8 +2953,8 @@ void renderCardStats() {
   int badgeCnt = 0;
   for (int i = 0; i < 24; i++) if (pet.gymBadges & (1u << i)) badgeCnt++;
   char rec[64];
-  snprintf(rec, sizeof(rec), "W:%u B:%d/24 PK:%u GR:%u UL:%u SH:%u",
-           pet.battleWins, badgeCnt, pet.balls[0], pet.balls[1], pet.balls[2], pet.balls[3]);
+  snprintf(rec, sizeof(rec), "W:%u B:%d/24 %uP PK:%u/%u/%u",
+           pet.battleWins, badgeCnt, static_cast<unsigned>(pet.money), pet.balls[0], pet.balls[1], pet.balls[2]);
   gfx->setTextColor(UI_TRACK);
   setSize(1);
   setCur(centerX(rec, 1), 84);
