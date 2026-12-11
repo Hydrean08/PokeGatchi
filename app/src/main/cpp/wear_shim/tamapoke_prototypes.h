@@ -53,6 +53,8 @@ void renderGame();
 void startBattle();
 void startGymBattle(int8_t gymIdx);
 int8_t nextKantoGym();
+void startEliteFourBattle(int8_t region);
+int8_t unlockedE4Region();
 void closeBattle();
 void renderBattle();
 void battleTap(int16_t x, int16_t y);

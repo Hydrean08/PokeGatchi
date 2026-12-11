@@ -228,8 +228,12 @@ void renderBattle() {
     uint16_t specBg = canSpec ? TYPE_COLORS[specType] : UI_TRACK;
     drawBattleBtn(240 + UI_DX, 312, 168, 44, TYPE_MOVES[specType],
                   specBg, canSpec ? UI_WHITE : UI_INK);
-    drawBattleBtn(92 + UI_DX, 364, 134, 44, "GUARD", ready ? UI_BAR_WARN : UI_TRACK, UI_INK);
-    drawBattleBtn(240 + UI_DX, 364, 134, 44, "RUN", UI_WHITE, UI_INK);
+    drawBattleBtn(82 + UI_DX, 364, 96, 40, "GUARD", ready ? UI_BAR_WARN : UI_TRACK, UI_INK);
+    char potLbl[12];
+    snprintf(potLbl, sizeof(potLbl), "POT:%u", pet.potions);
+    bool canPot = ready && pet.potions > 0 && battle.player.hp < battle.player.maxHp;
+    drawBattleBtn(184 + UI_DX, 364, 98, 40, potLbl, canPot ? UI_BAR_OK : UI_TRACK, canPot ? UI_BG_DAY : UI_INK);
+    drawBattleBtn(288 + UI_DX, 364, 96, 40, "RUN", UI_WHITE, UI_INK);
   }
   flushUI();
 }
@@ -277,7 +281,7 @@ void battleTap(int16_t x, int16_t y) {
     }
     return;
   }
-  if (y >= 364 && y <= 408 && x >= 240 + UI_DX && x <= 374 + UI_DX) {
+  if (y >= 364 && y <= 404 && x >= 288 + UI_DX && x <= 384 + UI_DX) {
     sfxPlay(SFX_TAP);
     closeBattle();
     return;
@@ -286,7 +290,8 @@ void battleTap(int16_t x, int16_t y) {
   if (y >= 312 && y <= 356) {
     if (x >= 58 + UI_DX && x <= 226 + UI_DX) battle.chooseAction(BACT_TACKLE, pet, millis());
     else if (x >= 240 + UI_DX && x <= 408 + UI_DX) battle.chooseAction(BACT_SPECIAL, pet, millis());
-  } else if (y >= 364 && y <= 408 && x >= 92 + UI_DX && x <= 226 + UI_DX) {
-    battle.chooseAction(BACT_GUARD, pet, millis());
+  } else if (y >= 364 && y <= 404) {
+    if (x >= 82 + UI_DX && x <= 178 + UI_DX) battle.chooseAction(BACT_GUARD, pet, millis());
+    else if (x >= 184 + UI_DX && x <= 282 + UI_DX) battle.chooseAction(BACT_POTION, pet, millis());
   }
 }

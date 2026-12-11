@@ -1253,6 +1253,9 @@ void onTap(int16_t x, int16_t y) {
     } else if (cardPage == 1 && y >= 294 && y <= 346 && x >= 300 + UI_DX && x <= 412 + UI_DX) {
       cardOpen = false;
       startGymBattle(nextKantoGym());
+    } else if (cardPage == 1 && unlockedE4Region() >= 0 && y >= 350 && y <= 394 && x >= CX - 76 && x <= CX + 76) {
+      cardOpen = false;
+      startEliteFourBattle(unlockedE4Region());
     } else {
       cardOpen = false;
     }
@@ -2943,6 +2946,17 @@ int8_t nextKantoGym() {
   return 0;
 }
 
+int8_t unlockedE4Region() {
+  int8_t fallback = -1;
+  for (int8_t r = 0; r < 3; r++) {
+    if (((pet.gymBadges >> (r * 8)) & 0xFFu) == 0xFFu) {
+      if (!(pet.e4Cleared & (1u << r))) return r;
+      fallback = r;
+    }
+  }
+  return fallback;
+}
+
 // pagina 1: combate (4 barras + botones entrenar/batalla)
 void renderCardStats() {
   gfx->setTextColor(UI_INK);
@@ -2989,6 +3003,12 @@ void renderCardStats() {
   gfx->setTextColor(canFight ? UI_INK : UI_BG_DAY);
   setCur(300 + UI_DX + (112 - textW("GYM", 2)) / 2, 313);
   printT("GYM");
+  if (unlockedE4Region() >= 0) {
+    gfx->fillRoundRect(CX - 74, 350, 148, 40, 12, canFight ? 0x7A97 : UI_TRACK);
+    gfx->setTextColor(UI_BG_DAY);
+    setCur(CX - textW("ELITE 4", 2) / 2, 363);
+    printT("ELITE 4");
+  }
 }
 
 // pagina 2: medallas con etiqueta descriptiva

@@ -645,6 +645,12 @@ int main() {
     v24.trAtk = 100;
     v24.trDef = 100;
     v24.trSpe = 100;
+    v24.energy = 9;
+    assert(!e4Sim.startEliteFour(v24, 0, 1000U));  // <10 energy -> refused
+    v24.energy = 80;
+    v24.sleeping = true;
+    assert(!e4Sim.startEliteFour(v24, 0, 1000U));  // sleeping -> refused
+    v24.sleeping = false;
     assert(e4Sim.startEliteFour(v24, 0, 1000U) && e4Sim.e4Region == 0 && e4Sim.e4Round == 0);
     assert(e4Sim.catchChancePct(v24, BALL_POKE) == 0);
     uint32_t moneyBefore = v24.money;
@@ -675,6 +681,7 @@ int main() {
     assert(v24.money == moneyBefore + 3600U);  // 4*400 + 2000
     assert(v24.balls[BALL_SHINY] == shinyBefore + 1);
     assert(v24.vitamins[VIT_RARECANDY] == candyBefore + 1);
+    assert(v24.energy == 72);  // 1 E4 run drains 1 battle's energy (-8), not 5x
 
     // 1-turn Sleep must skip the very next attack, then wake cleanly on the following turn
     BattleState slpSim;

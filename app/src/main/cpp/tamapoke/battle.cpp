@@ -350,7 +350,7 @@ static void initE4Foe(BattleFighter &foe, const EliteFourFoe &e4, int8_t round) 
 }
 
 bool BattleState::startEliteFour(const Pet &pet, int8_t region, uint32_t nowMs) {
-  if (pet.isEgg() || pet.speciesId < 1 || pet.speciesId > DEX_COUNT) return false;
+  if (pet.isEgg() || pet.sleeping || pet.ceremony != CER_NONE || pet.energy < 10 || pet.speciesId < 1 || pet.speciesId > DEX_COUNT) return false;
   if (region < 0 || region > 2) return false;
   if (((pet.gymBadges >> (region * 8)) & 0xFFu) != 0xFFu) return false;
   *this = BattleState{};
@@ -381,6 +381,7 @@ bool BattleState::startEliteFour(const Pet &pet, int8_t region, uint32_t nowMs) 
 
 bool BattleState::advanceEliteFour(const Pet &pet, uint32_t nowMs) {
   if (phase != B_VICTORY || e4Region < 0 || e4Round >= 4) return false;
+  if (pet.isEgg() || pet.sleeping || pet.ceremony != CER_NONE) return false;
   e4Round++;
   rewardApplied = false;
   canCatch = false;
@@ -620,7 +621,9 @@ void BattleState::finishBattle(bool won, Pet &pet) {
   bool firstBadge = (gymIndex >= 0) && ((pet.gymBadges & (1u << gymIndex)) == 0);
   if (!rewardApplied) {
     rewardApplied = true;
-    pet.battleResult(won, isBoss, gymIndex >= 0 || e4Region >= 0);
+    if (e4Region < 0 || !won || e4Round == 4) {
+      pet.battleResult(won, isBoss, gymIndex >= 0 || e4Region >= 0);
+    }
     if (won && gymIndex >= 0) {
       pet.awardGymBadge(gymIndex);
     } else if (won && e4Region >= 0) {
